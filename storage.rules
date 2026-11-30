@@ -1,0 +1,22 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function owner(uid) { return request.auth != null && request.auth.uid == uid; }
+    match /songs/{uid}/{filename} {
+      allow read: if true;
+      allow create: if owner(uid) && request.resource.size < 100 * 1024 * 1024 && request.resource.contentType.matches('audio/.*');
+      allow update, delete: if false;
+    }
+    match /covers/{uid}/{filename} {
+      allow read: if true;
+      allow create: if owner(uid) && request.resource.size < 10 * 1024 * 1024 && request.resource.contentType.matches('image/.*');
+      allow update, delete: if false;
+    }
+    match /masters/{uid}/{songId}/{filename} {
+      allow read: if owner(uid);
+      allow create: if owner(uid) && request.resource.size < 200 * 1024 * 1024;
+      allow update, delete: if false;
+    }
+    match /{allPaths=**} { allow read, write: if false; }
+  }
+}

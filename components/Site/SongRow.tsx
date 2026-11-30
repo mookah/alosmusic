@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import SongMetrics from "@/components/SongMetrics";
 import React, { useEffect, useRef, useState } from "react";
 
 type SongRowProps = {
@@ -143,9 +144,7 @@ export default function SongRow({
                 {genre}
               </span>
 
-              {typeof plays !== "undefined" && (
-                <span>{formatPlays(plays)} plays</span>
-              )}
+              <SongMetrics song={{ id, plays }} />
             </div>
           </div>
 

@@ -1,0 +1,465 @@
+.coverflow-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 28px;
+  background: #0009;
+  backdrop-filter: blur(10px);
+  overflow-y: auto;
+}
+.now-playing.coverflow-dialog {
+  position: relative;
+  inset: auto;
+  width: min(1040px, 100%);
+  max-height: calc(100dvh - 56px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  isolation: isolate;
+  border: 1px solid #ffffff24;
+  border-radius: 24px;
+  background: #242528;
+  color: #f5f5f5;
+  box-shadow: 0 32px 100px #000a;
+  animation: flow-enter 0.25s ease-out;
+}
+@keyframes flow-enter {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.coverflow-atmosphere {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-position: center;
+  background-size: cover;
+  filter: blur(65px);
+  opacity: 0.18;
+  pointer-events: none;
+}
+.coverflow-dialog > .coverflow-header {
+  padding: 20px 26px 0;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  max-width: none;
+}
+.coverflow-header > div:first-child {
+  text-align: left;
+}
+.coverflow-header .music-eyebrow {
+  color: #ddd4f4;
+}
+.coverflow-header p {
+  color: #d6d6da;
+  font-size: 12px;
+  margin-top: 5px;
+}
+.coverflow-header p span {
+  color: #9c9ba3;
+}
+.coverflow-header-actions {
+  display: flex;
+  gap: 8px;
+}
+.coverflow-dialog .music-icon {
+  color: #c8c8cd;
+}
+.coverflow-dialog .music-icon:hover {
+  color: white;
+  background: #ffffff12;
+}
+.coverflow-dialog .music-icon.is-active {
+  color: #60e1c1;
+}
+.coverflow-stage {
+  --flow-card-width: min(29%, 270px);
+  --flow-step: clamp(120px, 15vw, 168px);
+  position: relative;
+  height: 410px;
+  perspective: 1100px;
+  touch-action: pan-y;
+  overflow: hidden;
+}
+.flow-cover {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--flow-card-width);
+  padding: 6px;
+  text-align: center;
+  border: 1px solid #ffffff35;
+  border-radius: 16px;
+  background: #303136;
+  box-shadow: 0 16px 38px #0004;
+  transform: translateX(calc(-50% + var(--flow-offset) * var(--flow-step)))
+    translateY(-50%) rotateY(var(--flow-angle)) scale(var(--flow-scale));
+  transition:
+    transform 0.5s cubic-bezier(0.22, 0.8, 0.25, 1),
+    opacity 0.4s,
+    visibility 0.4s,
+    border-color 0.2s,
+    box-shadow 0.4s;
+  transform-origin: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.flow-cover:hover {
+  border-color: #ffffff9c;
+}
+.flow-current {
+  background: #34353a;
+  border-color: #ffffff65;
+  box-shadow: 0 20px 50px #0006;
+}
+.flow-cover img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 11px;
+  user-select: none;
+}
+.flow-caption {
+  display: block;
+  padding: 12px 8px 10px;
+  min-width: 0;
+}
+.flow-cover[data-side="-1"] .flow-caption {
+  text-align: left;
+}
+.flow-cover[data-side="1"] .flow-caption {
+  text-align: right;
+}
+.flow-caption > span,
+.flow-caption > strong {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.flow-caption .flow-order {
+  font-size: 8px;
+  font-weight: 600;
+  color: #a6a5ac;
+  margin-bottom: 6px;
+}
+.flow-current .flow-order {
+  color: #60e1c1;
+}
+.flow-caption strong {
+  font-size: 18px;
+  font-weight: 550;
+  line-height: 1.4;
+}
+.flow-caption > span[title] {
+  font-size: 12px;
+  color: #b6b5bd;
+  margin-top: 4px;
+}
+.coverflow-next {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 0 26px;
+  margin: -3px 0 26px;
+  font-size: 11px;
+  color: #a6a6af;
+  min-height: 18px;
+}
+.coverflow-next > span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.coverflow-next strong {
+  color: #ecebf1;
+  font-weight: 500;
+  margin-left: 7px;
+}
+.coverflow-next .tiny-equalizer {
+  flex-shrink: 0;
+}
+.flow-paused {
+  display: inline-flex;
+  color: #60e1c1;
+}
+.coverflow-console {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 22px;
+  margin: 0 30px 30px;
+  border: 1px solid #ffffff35;
+  border-radius: 50px;
+  background: #ffffff07;
+  padding: 12px 20px;
+}
+.coverflow-dialog .transport-controls {
+  gap: 4px;
+}
+.coverflow-dialog .main-play {
+  width: 40px;
+  height: 40px;
+  background: #eeeef0;
+  color: #29292d;
+}
+.coverflow-dialog .main-play:hover {
+  background: #60e1c1;
+}
+.coverflow-current-track {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #0003;
+  padding: 7px 10px;
+  border-radius: 8px;
+  min-width: 0;
+}
+.coverflow-current-track > img {
+  width: 46px;
+  height: 46px;
+  object-fit: cover;
+  border-radius: 5px;
+  flex-shrink: 0;
+}
+.coverflow-current-track > div {
+  min-width: 0;
+  flex: 1;
+}
+.coverflow-current-track h1 {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.coverflow-current-track p {
+  font-size: 10px;
+  color: #aaa9b1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.coverflow-console .music-seek {
+  margin: 5px 0 0;
+  gap: 7px;
+}
+.coverflow-console .music-seek > span {
+  font-size: 8px;
+  min-width: 22px;
+  color: #bbb9c2;
+}
+.coverflow-console .music-seek input {
+  height: 3px;
+}
+.coverflow-tools {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.coverflow-volume {
+  position: relative;
+}
+.coverflow-volume > input {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: 90px;
+  accent-color: #60e1c1;
+  opacity: 0;
+  pointer-events: none;
+  background: #303036;
+  border: 8px solid #303036;
+  border-radius: 6px;
+  height: 20px;
+}
+.coverflow-volume:hover > input,
+.coverflow-volume:focus-within > input {
+  opacity: 1;
+  pointer-events: auto;
+}
+.coverflow-waveform {
+  max-width: 600px;
+  margin: -8px auto 16px;
+  padding: 0 28px;
+}
+.coverflow-waveform .audio-visualizer {
+  margin: 0;
+}
+.coverflow-waveform canvas {
+  height: 38px;
+}
+.coverflow-waveform .audio-visualizer > span {
+  text-align: center;
+  color: #93939d;
+}
+.coverflow-error {
+  text-align: center;
+  margin: 0 25px 20px;
+}
+.coverflow-queue {
+  position: absolute;
+  right: 22px;
+  top: 68px;
+  bottom: 124px;
+  width: min(330px, calc(100% - 44px));
+  border: 1px solid #ffffff25;
+  background: #202126f5;
+  border-radius: 8px;
+  z-index: 30;
+  overflow-y: auto;
+  box-shadow: 0 18px 60px #0008;
+}
+.coverflow-queue .queue-heading h2 {
+  font-size: 20px;
+}
+.coverflow-queue .queue-song > div > span {
+  color: #a3a1ad;
+}
+.coverflow-queue .queue-song strong {
+  color: #e4e3e8;
+}
+.coverflow-queue .current strong {
+  color: #60e1c1;
+}
+@media (max-width: 900px) {
+  .coverflow-console {
+    gap: 12px;
+    padding: 12px;
+    margin-inline: 20px;
+  }
+  .coverflow-transport .music-icon:first-child,
+  .coverflow-transport .music-icon:last-child {
+    display: none;
+  }
+  .coverflow-tools > .music-icon:first-child {
+    display: none;
+  }
+}
+@media (max-width: 600px) {
+  .coverflow-overlay {
+    padding: 12px;
+  }
+  .now-playing.coverflow-dialog {
+    border-radius: 18px;
+    max-height: calc(100dvh - 24px);
+  }
+  .coverflow-dialog > .coverflow-header {
+    padding: 18px 16px 0;
+  }
+  .coverflow-header-actions {
+    gap: 0;
+  }
+  .coverflow-stage {
+    --flow-card-width: min(54%, 230px);
+    --flow-step: 110px;
+    height: clamp(280px, calc(54vw + 90px), 326px);
+  }
+  .flow-cover {
+    border-radius: 12px;
+    padding: 4px;
+  }
+  .flow-cover img {
+    border-radius: 8px;
+  }
+  .flow-caption {
+    padding: 10px 4px;
+  }
+  .flow-caption strong {
+    font-size: 15px;
+  }
+  .flow-caption > span[title] {
+    font-size: 10px;
+  }
+  .flow-caption .flow-order {
+    font-size: 7px;
+  }
+  .coverflow-next {
+    margin: -2px 0 8px;
+    padding-inline: 16px;
+    font-size: 10px;
+  }
+  .coverflow-waveform {
+    max-width: none;
+    margin: 0 auto 10px;
+    padding: 0 18px;
+  }
+  .coverflow-waveform canvas,
+  .coverflow-waveform .spectrum-fallback {
+    height: 72px;
+  }
+  .coverflow-shopping {
+    margin: 0 0 10px;
+  }
+  .coverflow-next > span > span {
+    display: none;
+  }
+  .coverflow-console {
+    grid-template-columns: 1fr;
+    gap: 12px;
+    border-radius: 16px;
+    padding: 14px;
+    margin: 0 14px 18px;
+  }
+  .coverflow-current-track {
+    grid-row: 1;
+  }
+  .coverflow-transport {
+    grid-row: 2;
+  }
+  .coverflow-transport .transport-controls {
+    justify-content: center;
+    gap: 15px;
+  }
+  .coverflow-transport .music-icon:first-child,
+  .coverflow-transport .music-icon:last-child {
+    display: inline-grid;
+  }
+  .coverflow-tools {
+    justify-content: center;
+    gap: 15px;
+  }
+  .coverflow-tools > .music-icon:first-child {
+    display: inline-grid;
+  }
+  .coverflow-queue {
+    top: 66px;
+    bottom: 230px;
+    right: 12px;
+    width: calc(100% - 24px);
+  }
+}
+@media (max-width: 380px) {
+  .coverflow-stage {
+    height: 280px;
+    --flow-step: 90px;
+  }
+  .flow-caption strong {
+    font-size: 13px;
+  }
+  .coverflow-next {
+    font-size: 9px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .coverflow-dialog {
+    animation: none;
+  }
+  .flow-cover {
+    transition: none;
+  }
+}

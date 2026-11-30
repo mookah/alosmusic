@@ -1,28 +1,29 @@
 import { auth } from "@/lib/firebase-client";
-
-export async function trackPlay(songId: string) {
-  if (!songId) return { counted: false, uniqueListener: false };
-
-  const currentUser = auth.currentUser;
-  if (!currentUser) {
-    return { counted: false, uniqueListener: false, reason: "not-signed-in" };
-  }
-
-  const token = await currentUser.getIdToken();
-
-  const res = await fetch("/api/track-play", {
+async function send(body: Record<string, unknown>) {
+  const user = auth.currentUser;
+  const token = user ? await user.getIdToken() : "";
+  const response = await fetch("/api/track-play", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      Authorization: `Bearer ${token}`,
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
-    body: JSON.stringify({ songId }),
+    body: JSON.stringify(body),
   });
-
-  if (!res.ok) {
-    const text = await res.text();
-    throw new Error(text || "Failed to track play");
-  }
-
-  return res.json();
+  if (!response.ok) throw new Error("Listen tracking unavailable");
+  return response.json();
+}
+export function beginPlay(
+  songId: string,
+): Promise<{ sessionId: string; thresholdSeconds: number }> {
+  return send({ action: "start", songId });
+}
+export function trackPlay(
+  songId: string,
+  sessionId?: string,
+  listenedSeconds = 0,
+): Promise<{ counted: boolean; plays?: number; reason?: string }> {
+  if (!sessionId)
+    return Promise.resolve({ counted: false, reason: "missing-session" });
+  return send({ action: "complete", songId, sessionId, listenedSeconds });
 }

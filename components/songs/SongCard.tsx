@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import SongMetrics from "@/components/SongMetrics";
 import React, { useEffect, useRef, useState } from "react";
 
 type SongCardProps = {
@@ -184,11 +185,7 @@ export default function SongCard({
               {genre}
             </span>
 
-            {typeof plays !== "undefined" && (
-              <span className="text-xs text-white/50">
-                {formatPlays(plays)} plays
-              </span>
-            )}
+            <SongMetrics song={{ id, plays }} />
           </div>
         </div>
       </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import BottomPlayer from "./BottomPlayer";
+import BottomPlayer from "./PremiumPlayer";
 
 export default function PlayerProvider({
   children,

@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
+import { AlertCircle, CheckCircle2, Eye, EyeOff, Loader2 } from "lucide-react";
 import {
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
@@ -10,8 +12,17 @@ import {
 } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 
+function getAuthErrorCode(error: unknown) {
+  if (typeof error !== "object" || error === null || !("code" in error)) {
+    return "";
+  }
+
+  const code = (error as { code?: unknown }).code;
+  return typeof code === "string" ? code : "";
+}
+
 export default function AuthPage() {
-  const [mode, setMode] = useState<"signup" | "login">("signup");
+  const [mode, setMode] = useState<"signup" | "login">("login");
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -69,8 +80,8 @@ export default function AuthPage() {
       }
 
       window.location.href = "/";
-    } catch (error: any) {
-      const code = error?.code || "";
+    } catch (error: unknown) {
+      const code = getAuthErrorCode(error);
 
       if (code === "auth/email-already-in-use") {
         setMode("login");
@@ -114,8 +125,8 @@ export default function AuthPage() {
       setResetLoading(true);
       await sendPasswordResetEmail(auth, cleanEmail);
       setSuccess("Password reset email sent. Check your inbox.");
-    } catch (error: any) {
-      const code = error?.code || "";
+    } catch (error: unknown) {
+      const code = getAuthErrorCode(error);
 
       if (code === "auth/invalid-email") {
         setMessage("Please enter a valid email address.");
@@ -134,30 +145,41 @@ export default function AuthPage() {
   }
 
   return (
-    <main className="min-h-screen bg-black px-4 py-10 text-white">
-      <div className="mx-auto flex min-h-[80vh] max-w-[540px] items-center justify-center">
-        <div className="w-full">
-          <div className="mb-6 text-center">
-            <div className="inline-flex items-center gap-2 rounded-full border border-fuchsia-500/20 bg-fuchsia-500/10 px-4 py-1 text-xs text-fuchsia-300">
-              <img
-                src="/logo.png"
-                alt="ALOSMUSIC"
-                className="h-5 w-5 object-contain"
-              />
-              ALOSMUSIC
-            </div>
+    <main className="min-h-screen overflow-hidden bg-black px-4 py-8 text-white">
+      <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_top,rgba(96,225,193,0.12),transparent_34%)]" />
 
-            <h1 className="mt-5 text-3xl font-bold text-white md:text-4xl">
-              Welcome
+      <div className="relative mx-auto flex min-h-[calc(100vh-4rem)] max-w-[520px] items-center justify-center">
+        <div className="w-full">
+          <div className="mb-7 text-center">
+            <Link href="/" className="inline-flex items-center justify-center gap-3">
+              <span className="relative flex h-13 w-13 items-center justify-center overflow-hidden rounded-2xl border border-white/10 bg-white/[0.04] shadow-[0_0_30px_rgba(96,225,193,0.14)]">
+                <Image
+                  src="/logo.png"
+                  alt="ALOSMusic"
+                  width={38}
+                  height={38}
+                  className="object-contain"
+                  priority
+                />
+              </span>
+              <span className="text-lg font-black tracking-[0.18em] text-white">
+                ALOSMUSIC
+              </span>
+            </Link>
+
+            <h1 className="mt-6 text-3xl font-bold tracking-tight text-white md:text-4xl">
+              {mode === "login" ? "Welcome back" : "Create account"}
             </h1>
 
-            <p className="mt-3 text-sm text-white/60">
-              Sign up or log in to continue enjoying music.
+            <p className="mt-3 text-sm text-white/55">
+              {mode === "login"
+                ? "Sign in to continue listening, uploading, and managing music."
+                : "Join ALOSMusic and start building your music profile."}
             </p>
           </div>
 
-          <div className="rounded-[28px] border border-white/10 bg-[#0c1428] px-6 py-7">
-            <div className="mb-6 flex justify-center gap-3 border-b border-white/10 pb-4">
+          <div className="rounded-[28px] border border-white/10 bg-[#111713] px-5 py-6 shadow-[0_24px_90px_rgba(0,0,0,0.5)] sm:px-6">
+            <div className="mb-6 grid grid-cols-2 gap-2 rounded-lg border border-white/10 bg-black/35 p-1">
               <button
                 type="button"
                 onClick={() => {
@@ -165,13 +187,13 @@ export default function AuthPage() {
                   setMessage("");
                   setSuccess("");
                 }}
-                className={`rounded-full px-4 py-2 transition ${
+                className={`rounded-md px-4 py-2 text-sm font-semibold transition ${
                   mode === "signup"
-                    ? "bg-gradient-to-r from-fuchsia-500 to-violet-600 text-white"
-                    : "text-white/70 hover:text-white"
+                    ? "bg-[#60e1c1] text-[#081b15]"
+                    : "text-white/65 hover:bg-white/[0.06] hover:text-white"
                 }`}
               >
-                Sign up
+                Register
               </button>
 
               <button
@@ -181,64 +203,81 @@ export default function AuthPage() {
                   setMessage("");
                   setSuccess("");
                 }}
-                className={`rounded-full px-4 py-2 transition ${
+                className={`rounded-md px-4 py-2 text-sm font-semibold transition ${
                   mode === "login"
-                    ? "bg-gradient-to-r from-fuchsia-500 to-violet-600 text-white"
-                    : "text-white/70 hover:text-white"
+                    ? "bg-[#60e1c1] text-[#081b15]"
+                    : "text-white/65 hover:bg-white/[0.06] hover:text-white"
                 }`}
               >
-                Log in
+                Sign in
               </button>
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-4">
               {mode === "signup" && (
-                <input
-                  type="text"
-                  placeholder="Full name"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="w-full rounded-xl bg-[#243148] px-4 py-3 text-white outline-none focus:ring-2 focus:ring-fuchsia-500"
-                />
+                <label className="block">
+                  <span className="mb-2 block text-sm font-medium text-white/80">
+                    Full name
+                  </span>
+                  <input
+                    type="text"
+                    autoComplete="name"
+                    placeholder="Your name"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    className="w-full rounded-lg border border-white/10 bg-[#151a17] px-4 py-3 text-sm text-white outline-none transition placeholder:text-white/35 hover:border-white/20 focus:border-[#60e1c1] focus:ring-4 focus:ring-[#60e1c1]/10"
+                  />
+                </label>
               )}
 
-              <input
-                type="email"
-                placeholder="Email"
-                autoComplete="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="w-full rounded-xl bg-[#243148] px-4 py-3 text-white outline-none focus:ring-2 focus:ring-fuchsia-500"
-              />
-
-              <div className="relative">
+              <label className="block">
+                <span className="mb-2 block text-sm font-medium text-white/80">
+                  Email
+                </span>
                 <input
-                  type={showPassword ? "text" : "password"}
-                  placeholder="Password"
-                  autoComplete={
-                    mode === "signup" ? "new-password" : "current-password"
-                  }
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="w-full rounded-xl bg-[#243148] px-4 py-3 pr-16 text-white outline-none focus:ring-2 focus:ring-fuchsia-500"
+                  type="email"
+                  placeholder="you@example.com"
+                  autoComplete="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="w-full rounded-lg border border-white/10 bg-[#151a17] px-4 py-3 text-sm text-white outline-none transition placeholder:text-white/35 hover:border-white/20 focus:border-[#60e1c1] focus:ring-4 focus:ring-[#60e1c1]/10"
                 />
+              </label>
 
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((prev) => !prev)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg px-2 py-1 text-sm text-white/65 transition hover:text-white"
-                >
-                  {showPassword ? "Hide" : "Show"}
-                </button>
-              </div>
+              <label className="block">
+                <span className="mb-2 block text-sm font-medium text-white/80">
+                  Password
+                </span>
+                <span className="relative block">
+                  <input
+                    type={showPassword ? "text" : "password"}
+                    placeholder="Password"
+                    autoComplete={
+                      mode === "signup" ? "new-password" : "current-password"
+                    }
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="w-full rounded-lg border border-white/10 bg-[#151a17] px-4 py-3 pr-12 text-sm text-white outline-none transition placeholder:text-white/35 hover:border-white/20 focus:border-[#60e1c1] focus:ring-4 focus:ring-[#60e1c1]/10"
+                  />
+
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    className="absolute right-2 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-md text-white/55 transition hover:bg-white/[0.06] hover:text-white"
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                  >
+                    {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                  </button>
+                </span>
+              </label>
 
               {mode === "login" && (
-                <div className="flex justify-end">
+                <div className="flex justify-end pt-1">
                   <button
                     type="button"
                     onClick={handleForgotPassword}
                     disabled={resetLoading}
-                    className="text-sm text-fuchsia-300 transition hover:text-fuchsia-200 disabled:opacity-60"
+                    className="text-sm font-medium text-[#60e1c1] transition hover:text-[#80f0d5] disabled:opacity-60"
                   >
                     {resetLoading ? "Sending reset link..." : "Forgot password?"}
                   </button>
@@ -246,13 +285,15 @@ export default function AuthPage() {
               )}
 
               {message && (
-                <div className="rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-200">
+                <div className="flex items-start gap-2 rounded-lg border border-red-400/20 bg-red-400/10 px-4 py-3 text-sm text-red-200">
+                  <AlertCircle size={17} className="mt-0.5 shrink-0" />
                   {message}
                 </div>
               )}
 
               {success && (
-                <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200">
+                <div className="flex items-start gap-2 rounded-lg border border-[#60e1c1]/20 bg-[#60e1c1]/10 px-4 py-3 text-sm text-emerald-100">
+                  <CheckCircle2 size={17} className="mt-0.5 shrink-0" />
                   {success}
                 </div>
               )}
@@ -260,17 +301,31 @@ export default function AuthPage() {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full rounded-full bg-gradient-to-r from-fuchsia-500 to-violet-600 py-3 font-semibold text-white transition hover:scale-[1.02] disabled:opacity-70"
+                className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#60e1c1] py-3 text-sm font-bold text-[#081b15] transition hover:bg-[#80f0d5] disabled:cursor-not-allowed disabled:opacity-70"
               >
-                {loading
-                  ? "Please wait..."
-                  : mode === "signup"
-                  ? "Create account"
-                  : "Log in"}
+                {loading && <Loader2 size={17} className="animate-spin" />}
+                {loading ? "Please wait..." : mode === "signup" ? "Create account" : "Sign In"}
               </button>
 
-              <div className="text-center text-sm text-white/50">
-                <Link href="/">Back to home</Link>
+              <div className="text-center text-sm text-white/55">
+                {mode === "login" ? "Don't have an account? " : "Already have an account? "}
+                <button
+                  type="button"
+                  className="font-medium text-[#60e1c1] transition hover:text-[#80f0d5]"
+                  onClick={() => {
+                    setMode(mode === "login" ? "signup" : "login");
+                    setMessage("");
+                    setSuccess("");
+                  }}
+                >
+                  {mode === "login" ? "Create account" : "Sign in"}
+                </button>
+              </div>
+
+              <div className="text-center text-xs text-white/40">
+                <Link href="/" className="transition hover:text-white/70">
+                  Back to home
+                </Link>
               </div>
             </form>
           </div>

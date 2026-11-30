@@ -1,4 +1,5 @@
 "use client";
+import SongMetrics from "@/components/SongMetrics";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -382,11 +383,7 @@ export default function HomePage() {
                               {song.genre || "Gospel"}
                             </span>
 
-                            <span className="shrink-0 text-xs text-white/40">
-                              {typeof song.streams === "number"
-                                ? `${song.streams} streams`
-                                : "New"}
-                            </span>
+                            <SongMetrics song={song} />
                           </div>
                         </div>
                       </div>
@@ -507,11 +504,7 @@ export default function HomePage() {
                         {song.genre || "Gospel"}
                       </span>
 
-                      <span className="shrink-0 text-xs text-white/40">
-                        {typeof song.streams === "number"
-                          ? `${song.streams} streams`
-                          : "New"}
-                      </span>
+                      <SongMetrics song={song} />
                     </div>
                   </div>
                 </div>

@@ -76,6 +76,7 @@ export default function HotlistRow({
             className="min-w-[170px] max-w-[170px] flex-shrink-0 snap-start md:min-w-[210px] md:max-w-[210px]"
           >
             <SongCard
+              id={track.id}
               title={track.title}
               artist={track.artist}
               coverURL={track.coverURL || track.coverUrl || "/default-cover.jpg"}

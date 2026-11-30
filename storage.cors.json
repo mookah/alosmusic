@@ -1,0 +1,19 @@
+[
+  {
+    "origin": [
+      "https://www.alosmusic.com",
+      "https://alosmusic.com",
+      "http://localhost:3001",
+      "http://localhost:3000"
+    ],
+    "method": ["GET", "HEAD", "OPTIONS"],
+    "responseHeader": [
+      "Content-Type",
+      "Content-Length",
+      "Content-Range",
+      "Accept-Ranges",
+      "Access-Control-Allow-Origin"
+    ],
+    "maxAgeSeconds": 86400
+  }
+]

@@ -1,115 +1,143 @@
+import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { initializeApp, getApps, cert } from "firebase-admin/app";
-import { getAuth } from "firebase-admin/auth";
-import { getFirestore, FieldValue } from "firebase-admin/firestore";
+import { FieldValue, Timestamp } from "firebase-admin/firestore";
+import { services } from "@/lib/server-services";
+import { playCount, publishable } from "@/lib/content-policy";
 
-const adminApp =
-  getApps().length > 0
-    ? getApps()[0]
-    : initializeApp({
-        credential: cert({
-          projectId: process.env.FIREBASE_ADMIN_PROJECT_ID,
-          clientEmail: process.env.FIREBASE_ADMIN_CLIENT_EMAIL,
-          privateKey: process.env.FIREBASE_ADMIN_PRIVATE_KEY?.replace(/\\n/g, "\n"),
-        }),
-      });
-
-const adminDb = getFirestore(adminApp);
-const adminAuth = getAuth(adminApp);
-
-const PLAY_COOLDOWN_MS = 30 * 60 * 1000; // 30 minutes
-
-export async function POST(req: NextRequest) {
+const THRESHOLD = 15;
+const COOLDOWN = 30 * 60 * 1000;
+function signature(value: string) {
+  return createHmac(
+    "sha256",
+    process.env.LISTENER_COOKIE_SECRET ||
+      process.env.FIREBASE_ADMIN_PRIVATE_KEY ||
+      process.env.FIREBASE_PRIVATE_KEY ||
+      "",
+  )
+    .update(value)
+    .digest("hex");
+}
+function validCookie(cookie: string) {
+  const [id, mac] = cookie.split(".");
+  if (!id || !mac || !/^[a-f0-9-]{36}$/.test(id) || !/^[a-f0-9]{64}$/.test(mac))
+    return false;
+  return timingSafeEqual(Buffer.from(mac), Buffer.from(signature(id)));
+}
+export async function POST(request: NextRequest) {
   try {
-    const authHeader = req.headers.get("authorization");
-    const bearerToken = authHeader?.startsWith("Bearer ")
-      ? authHeader.slice(7)
-      : "";
-
-    if (!bearerToken) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const decoded = await adminAuth.verifyIdToken(bearerToken);
-    const userId = decoded.uid;
-
-    const body = await req.json();
-    const songId = typeof body.songId === "string" ? body.songId.trim() : "";
-
-    if (!songId) {
-      return NextResponse.json({ error: "Missing songId" }, { status: 400 });
-    }
-
-    const songRef = adminDb.collection("songs").doc(songId);
-    const historyRef = adminDb
-      .collection("users")
-      .doc(userId)
-      .collection("playHistory")
-      .doc(songId);
-
-    const [songSnap, historySnap] = await Promise.all([
-      songRef.get(),
-      historyRef.get(),
-    ]);
-
-    if (!songSnap.exists) {
-      return NextResponse.json({ error: "Song not found" }, { status: 404 });
-    }
-
-    const now = Date.now();
-
-    let shouldCountPlay = true;
-    let shouldCountUnique = false;
-
-    if (!historySnap.exists) {
-      shouldCountUnique = true;
-    } else {
-      const historyData = historySnap.data();
-      const lastCountedAt =
-        historyData?.lastCountedAt?.toMillis?.() ??
-        historyData?.lastCountedAt ??
-        0;
-
-      if (now - lastCountedAt < PLAY_COOLDOWN_MS) {
-        shouldCountPlay = false;
-      }
-    }
-
-    if (!shouldCountPlay) {
-      return NextResponse.json({
+    const { db, auth } = services();
+    const body = await request.json();
+    const songId =
+      typeof body.songId === "string" && /^[\w-]{1,160}$/.test(body.songId)
+        ? body.songId
+        : "";
+    if (!songId)
+      return NextResponse.json({ error: "Invalid song" }, { status: 400 });
+    const songRef = db.collection("songs").doc(songId);
+    const song = await songRef.get();
+    if (!song.exists || !publishable(song.data()!))
+      return NextResponse.json(
+        { error: "Release not available" },
+        { status: 404 },
+      );
+    const oldCookie = request.cookies.get("alos_listener")?.value || "";
+    const device = validCookie(oldCookie)
+      ? oldCookie.split(".")[0]
+      : randomUUID();
+    const token = request.headers.get("authorization")?.replace(/^Bearer /, "");
+    const user = token ? await auth.verifyIdToken(token) : null;
+    const listener = signature(user ? `user:${user.uid}` : `guest:${device}`);
+    const historyRef = db
+      .collection("listenerHistory")
+      .doc(`${listener}_${songId}`);
+    if (body.action === "start") {
+      const sessionRef = db.collection("listeningSessions").doc();
+      await sessionRef.set({
+        songId,
+        listener,
+        startedAt: Timestamp.now(),
+        expiresAt: Timestamp.fromMillis(Date.now() + 2 * 60 * 60 * 1000),
         counted: false,
-        uniqueListener: false,
-        reason: "cooldown",
       });
+      const response = NextResponse.json({
+        sessionId: sessionRef.id,
+        thresholdSeconds: THRESHOLD,
+      });
+      response.cookies.set("alos_listener", `${device}.${signature(device)}`, {
+        httpOnly: true,
+        sameSite: "lax",
+        secure: process.env.NODE_ENV === "production",
+        maxAge: 365 * 24 * 3600,
+        path: "/",
+      });
+      return response;
     }
-
-    const updates: Record<string, unknown> = {
-      plays: FieldValue.increment(1),
-      recentPlays: FieldValue.increment(1),
-    };
-
-    if (shouldCountUnique) {
-      updates.uniqueListeners = FieldValue.increment(1);
-    }
-
-    await Promise.all([
-      songRef.set(updates, { merge: true }),
-      historyRef.set(
+    if (
+      !/^[\w-]{1,160}$/.test(body.sessionId || "") ||
+      !Number.isFinite(body.listenedSeconds) ||
+      body.listenedSeconds < THRESHOLD
+    )
+      return NextResponse.json(
+        { error: "A qualified listening session is required" },
+        { status: 400 },
+      );
+    const sessionRef = db.collection("listeningSessions").doc(body.sessionId);
+    const result = await db.runTransaction(async (transaction) => {
+      const [session, history, currentSong] = await transaction.getAll(
+        sessionRef,
+        historyRef,
+        songRef,
+      );
+      const data = session.data();
+      if (
+        !data ||
+        data.listener !== listener ||
+        data.songId !== songId ||
+        data.expiresAt.toMillis() < Date.now()
+      )
+        return { counted: false, reason: "invalid-session" };
+      if (!currentSong.exists || !publishable(currentSong.data()!))
+        return { counted: false, reason: "unavailable" };
+      if (
+        data.counted ||
+        Date.now() - data.startedAt.toMillis() < THRESHOLD * 1000
+      )
+        return { counted: false, reason: "unqualified" };
+      if (
+        history.exists &&
+        Date.now() - (history.data()?.lastCountedAt?.toMillis() || 0) < COOLDOWN
+      )
+        return { counted: false, reason: "cooldown" };
+      const count = playCount(currentSong.data()!) + 1;
+      transaction.update(songRef, {
+        plays: count,
+        streams: count,
+        recentPlays: FieldValue.increment(1),
+        ...(!history.exists
+          ? { uniqueListeners: FieldValue.increment(1) }
+          : {}),
+      });
+      transaction.set(
+        historyRef,
         {
-          lastCountedAt: FieldValue.serverTimestamp(),
-          playCount: FieldValue.increment(1),
+          lastCountedAt: Timestamp.now(),
           songId,
+          playCount: FieldValue.increment(1),
         },
-        { merge: true }
-      ),
-    ]);
-
-    return NextResponse.json({
-      counted: true,
-      uniqueListener: shouldCountUnique,
+        { merge: true },
+      );
+      transaction.update(sessionRef, { counted: true });
+      return { counted: true, plays: count, uniqueListener: !history.exists };
     });
+    return NextResponse.json(result);
   } catch (error) {
-    console.error("track-play route error:", error);
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    console.error(
+      "Listening session failed",
+      error instanceof Error ? error.message : "Unknown error",
+    );
+    return NextResponse.json(
+      { error: "Listen tracking is temporarily unavailable" },
+      { status: 503 },
+    );
   }
 }

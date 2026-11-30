@@ -1,11 +1,11 @@
-import { deleteDoc, doc, getDoc, updateDoc } from "firebase/firestore";
+import { deleteDoc, doc, updateDoc } from "firebase/firestore";
 import { deleteObject, ref } from "firebase/storage";
-import { db, storage } from "@/lib/firebase";
+import { auth, db, storage } from "@/lib/firebase";
 
 export async function deleteSong(
   songId: string,
   audioURL?: string,
-  coverURL?: string
+  coverURL?: string,
 ) {
   if (!songId) throw new Error("Song ID is required.");
 
@@ -34,7 +34,7 @@ export async function updateSongDetails(
     title?: string;
     artist?: string;
     genre?: string;
-  }
+  },
 ) {
   if (!songId) throw new Error("Song ID is required.");
 
@@ -45,23 +45,19 @@ export async function updateSongDetails(
 }
 
 export async function setSongApproval(songId: string, approved: boolean) {
-  if (!songId) throw new Error("Song ID is required.");
-
-  await updateDoc(doc(db, "songs", songId), {
-    approved,
-    updatedAt: new Date().toISOString(),
-  });
+  throw new Error(
+    "Review gospel content, rights and quality in the moderation workspace before changing approval.",
+  );
 }
 
 export async function checkIsAdmin(uid: string) {
   if (!uid) return false;
 
   try {
-    const userSnap = await getDoc(doc(db, "users", uid));
-    if (!userSnap.exists()) return false;
-
-    const data = userSnap.data();
-    return data?.role === "admin";
+    const user = auth.currentUser;
+    if (!user || user.uid !== uid) return false;
+    const token = await user.getIdTokenResult();
+    return token.claims.admin === true || token.claims.moderator === true;
   } catch {
     return false;
   }

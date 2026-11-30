@@ -20,17 +20,17 @@ export default function SiteShell({
   const [authOpen, setAuthOpen] = useState(false);
 
   return (
-    <main className="min-h-screen bg-black text-white">
+    <main className="site-shell min-h-screen text-white">
       <div className="hidden md:block">
         <Topbar onAuth={() => setAuthOpen(true)} />
       </div>
 
       <MobileHeader onAuth={() => setAuthOpen(true)} />
 
-      <div className="mx-auto flex w-full max-w-[1400px]">
-        <aside className="hidden md:block md:w-[240px] md:shrink-0 xl:w-[248px]">
+      <div className="site-workspace mx-auto flex w-full max-w-[1400px]">
+        <aside className="site-sidebar hidden md:block md:w-[240px] md:shrink-0 xl:w-[248px]">
           <div className="sticky top-16 px-3 pt-3">
-            <div className="h-[calc(100vh-150px)] overflow-hidden rounded-3xl border border-white/10 bg-white/[0.03] shadow-[0_10px_30px_rgba(0,0,0,0.28)]">
+            <div className="h-[calc(100vh-150px)] overflow-y-auto border-r border-white/10">
               <Sidebar onAuth={() => setAuthOpen(true)} />
             </div>
           </div>

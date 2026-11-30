@@ -110,8 +110,8 @@ export default function AuthModal({ open, onClose }: AuthModalProps) {
         <div className="mb-5 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="relative grid h-12 w-12 place-items-center">
-              <div className="absolute inset-0 animate-pulse rounded-xl bg-purple-500/25 blur-xl" />
-              <div className="relative z-10 grid h-12 w-12 place-items-center overflow-hidden rounded-xl border border-white/10 bg-white/5 animate-float-slow">
+              <div className="absolute inset-0 animate-pulse rounded-xl bg-emerald-300/20 blur-xl" />
+              <div className="animate-float-slow relative z-10 grid h-12 w-12 place-items-center overflow-hidden rounded-xl border border-white/10 bg-white/5">
                 <Image
                   src="/logo.png"
                   alt="ALOSMusic Logo"
@@ -156,7 +156,7 @@ export default function AuthModal({ open, onClose }: AuthModalProps) {
                     onClose();
                     router.push("/artist/setup");
                   }}
-                  className="w-full rounded-xl bg-purple-600 py-2.5 font-semibold transition duration-200 hover:bg-purple-500"
+                  className="w-full rounded-xl bg-[#60e1c1] py-2.5 font-semibold text-[#081b15] transition duration-200 hover:bg-[#80f0d5]"
                 >
                   Artist Profile
                 </button>
@@ -180,7 +180,7 @@ export default function AuthModal({ open, onClose }: AuthModalProps) {
                 type="button"
                 onClick={handleGoogleSignIn}
                 disabled={loading}
-                className="mt-5 w-full rounded-xl bg-purple-600 py-2.5 font-semibold transition duration-200 hover:bg-purple-500 disabled:opacity-60"
+                className="mt-5 w-full rounded-xl bg-[#60e1c1] py-2.5 font-semibold text-[#081b15] transition duration-200 hover:bg-[#80f0d5] disabled:opacity-60"
               >
                 {loading ? "Signing in..." : "Continue with Google"}
               </button>

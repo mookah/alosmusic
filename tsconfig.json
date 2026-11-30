@@ -39,6 +39,7 @@
   ],
   "exclude": [
     "node_modules",
+    ".qa-tools",
     "Function",
     "stream-server"
   ]

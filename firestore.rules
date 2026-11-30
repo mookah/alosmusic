@@ -1,0 +1,53 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function owns(uid) { return signedIn() && request.auth.uid == uid; }
+    function moderator() { return signedIn() && (request.auth.token.get('admin', false) == true || request.auth.token.get('moderator', false) == true); }
+    match /songs/{songId} {
+      // Public catalog metadata is compatible with existing browse queries.
+      // Private rights, payout and master data belongs only in releaseAssets.
+      allow read: if true;
+      allow create: if owns(request.resource.data.uid)
+        && request.resource.data.keys().hasOnly(['title','artist','genre','country','releaseType','releaseDate','mood','monetizationEnabled','allowDownloads','rightsOwner','contentCategory','copyrightStatus','qualityStatus','audioQuality','audioHash','premiumEnabled','premiumRequested','priceMinor','currency','premiumQualityLabel','adRevenueEnabled','audioURL','audioUrl','coverURL','coverUrl','uid','streams','revenueCents','status','approved','createdAt','uploadedAt'])
+        && (!request.resource.data.keys().hasAny(['uploadedAt']) || request.resource.data.uploadedAt == request.time)
+        && (!request.resource.data.keys().hasAny(['releaseDate']) || (request.resource.data.releaseDate is string && request.resource.data.releaseDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')))
+        && request.resource.data.approved == false
+        && request.resource.data.status == 'pending_review'
+        && request.resource.data.contentCategory == 'gospel'
+        && request.resource.data.copyrightStatus == 'pending_review'
+        && request.resource.data.qualityStatus == 'pending_review'
+        && request.resource.data.premiumEnabled == false
+        && request.resource.data.adRevenueEnabled == false
+        && request.resource.data.streams == 0 && request.resource.data.revenueCents == 0
+        && request.resource.data.currency == 'ZMW'
+        && request.resource.data.priceMinor is int && request.resource.data.priceMinor >= 0 && request.resource.data.priceMinor <= 1000000
+        && request.resource.data.genre in ['Gospel','Worship','Praise','Afro Gospel','Acoustic','Choir'];
+      // Published audio, prices, counters, approvals and revenue are server-owned.
+      allow update: if owns(resource.data.uid) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['allowDownloads']);
+      allow delete: if false;
+    }
+    match /releaseAssets/{songId} {
+      allow read: if owns(resource.data.uid) || moderator();
+      allow create: if owns(request.resource.data.uid)
+        && request.resource.data.keys().hasOnly(['uid','songId','payoutAccount','masterPath','masterFormat','masterQuality','audioHash','rightsConfirmed','gospelConfirmed','lyrics','licenseNotes','reviewStatus','createdAt'])
+        && request.resource.data.songId == songId && request.resource.data.reviewStatus == 'pending'
+        && request.resource.data.rightsConfirmed == true && request.resource.data.gospelConfirmed == true
+        && getAfter(/databases/$(database)/documents/songs/$(songId)).data.uid == request.auth.uid
+        && getAfter(/databases/$(database)/documents/songs/$(songId)).data.approved == false;
+      allow update, delete: if false;
+    }
+    match /artistLedger/{id} { allow read: if owns(resource.data.artistId) || moderator(); allow write: if false; }
+    match /orders/{id} { allow read: if owns(resource.data.uid) || moderator(); allow write: if false; }
+    match /adCampaigns/{id} { allow read: if resource.data.active == true || moderator(); allow write: if false; }
+    match /users/{uid} {
+      allow read: if owns(uid) || moderator();
+      allow create: if owns(uid) && !request.resource.data.keys().hasAny(['admin','moderator','role','balance','revenue','purchases']);
+      allow update: if owns(uid) && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['admin','moderator','role','balance','revenue','purchases']);
+      match /likes/{id} { allow read, write: if owns(uid); }
+      match /purchases/{id} { allow read: if owns(uid); allow write: if false; }
+    }
+    match /artists/{uid} { allow read: if true; allow create, update: if owns(uid) && !request.resource.data.keys().hasAny(['approved','verified','revenue','balance']); }
+    match /{document=**} { allow read, write: if false; }
+  }
+}

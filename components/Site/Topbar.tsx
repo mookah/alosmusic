@@ -1,11 +1,18 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
+import { onAuthStateChanged, signOut, type User } from "firebase/auth";
+import { LogOut, UserRound } from "lucide-react";
+import { auth } from "@/lib/firebase-client";
 
 export default function Topbar({ onAuth }: { onAuth?: () => void }) {
   const pathname = usePathname();
+  const [user, setUser] = useState<User | null>(null);
+
+  useEffect(() => onAuthStateChanged(auth, setUser), []);
 
   const navItem = (href: string, label: string) => {
     const active = pathname === href;
@@ -16,13 +23,13 @@ export default function Topbar({ onAuth }: { onAuth?: () => void }) {
         className={`relative text-sm font-medium transition-all duration-200 ${
           active
             ? "text-white"
-            : "text-white/70 hover:text-white hover:drop-shadow-[0_0_8px_rgba(217,70,239,0.6)]"
+            : "text-white/70 hover:text-white hover:drop-shadow-[0_0_8px_rgba(96,225,193,0.45)]"
         }`}
       >
         {label}
 
         {active && (
-          <span className="absolute -bottom-2 left-0 h-[2px] w-full rounded-full bg-gradient-to-r from-fuchsia-500 to-violet-500" />
+          <span className="absolute -bottom-2 left-0 h-[2px] w-full rounded-full bg-[#60e1c1]" />
         )}
       </Link>
     );
@@ -34,8 +41,8 @@ export default function Topbar({ onAuth }: { onAuth?: () => void }) {
         <div className="flex items-center gap-8">
           <Link href="/" className="group flex items-center gap-3">
             <div className="relative">
-              <div className="absolute inset-0 rounded-2xl bg-fuchsia-500/20 blur-xl transition duration-500 group-hover:bg-fuchsia-500/30" />
-              <div className="relative flex h-12 w-12 items-center justify-center overflow-hidden rounded-2xl border border-white/10 bg-white/[0.04] shadow-[0_0_30px_rgba(217,70,239,0.18)] transition-all duration-300 group-hover:scale-105">
+              <div className="absolute inset-0 rounded-2xl bg-emerald-300/15 blur-xl transition duration-500 group-hover:bg-emerald-300/25" />
+              <div className="relative flex h-12 w-12 items-center justify-center overflow-hidden rounded-2xl border border-white/10 bg-white/[0.04] shadow-[0_0_30px_rgba(96,225,193,0.16)] transition-all duration-300 group-hover:scale-105">
                 <Image
                   src="/logo.png"
                   alt="ALOSMusic"
@@ -48,48 +55,82 @@ export default function Topbar({ onAuth }: { onAuth?: () => void }) {
             </div>
 
             <div className="hidden sm:block">
-              <div className="bg-gradient-to-r from-white via-fuchsia-100 to-violet-200 bg-clip-text text-lg font-black tracking-[0.18em] text-transparent">
+              <div className="bg-gradient-to-r from-white via-emerald-100 to-teal-200 bg-clip-text text-lg font-black tracking-[0.18em] text-transparent">
                 ALOSMUSIC
               </div>
 
               <div className="mt-0.5 flex items-end gap-1">
-                <span className="h-2 w-1 animate-pulse rounded-full bg-fuchsia-500" />
-                <span className="h-3 w-1 animate-pulse rounded-full bg-violet-400 [animation-delay:120ms]" />
-                <span className="h-2 w-1 animate-pulse rounded-full bg-pink-400 [animation-delay:240ms]" />
-                <span className="h-4 w-1 animate-pulse rounded-full bg-fuchsia-300 [animation-delay:360ms]" />
+                <span className="h-2 w-1 animate-pulse rounded-full bg-emerald-400" />
+                <span className="h-3 w-1 animate-pulse rounded-full bg-teal-300 [animation-delay:120ms]" />
+                <span className="h-2 w-1 animate-pulse rounded-full bg-cyan-300 [animation-delay:240ms]" />
+                <span className="h-4 w-1 animate-pulse rounded-full bg-emerald-200 [animation-delay:360ms]" />
               </div>
             </div>
           </Link>
 
-          <nav className="hidden items-center gap-7 md:flex">
+          <nav className="hidden items-center gap-5 xl:flex">
             {navItem("/", "Home")}
             {navItem("/browse", "Browse")}
             {navItem("/charts", "Charts")}
-            {navItem("/artist-profile", "Profile")}
+            {navItem("/artists", "Artists")}
+            {navItem("/dashboard", "Dashboard")}
           </nav>
         </div>
 
         <div className="flex items-center gap-3">
           <Link
+            href="/dashboard"
+            className="hidden rounded-xl border border-emerald-400/25 bg-emerald-400/10 px-4 py-2 text-sm font-semibold text-emerald-100 transition hover:bg-emerald-400/15 xl:block"
+          >
+            Monetize
+          </Link>
+
+          <Link
             href="/upload"
-            className="rounded-xl bg-gradient-to-r from-fuchsia-500 to-violet-600 px-4 py-2 text-sm font-semibold text-white shadow-[0_8px_30px_rgba(168,85,247,0.25)] transition hover:scale-[1.02]"
+            className="rounded-xl bg-[#60e1c1] px-4 py-2 text-sm font-semibold text-[#081b15] shadow-[0_8px_30px_rgba(96,225,193,0.18)] transition hover:scale-[1.02] hover:bg-[#80f0d5]"
           >
             Upload
           </Link>
 
-          <Link
-            href="/auth"
-            className="rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-sm text-white transition hover:bg-white/10"
-          >
-            Log in
-          </Link>
+          {user ? (
+            <>
+              <Link
+                href="/profile"
+                className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-3.5 py-2 text-sm text-white transition hover:bg-white/10"
+              >
+                <UserRound size={16} className="text-[#60e1c1]" />
+                <span className="max-w-[120px] truncate">
+                  {user.displayName || user.email?.split("@")[0] || "Account"}
+                </span>
+              </Link>
+              <button
+                type="button"
+                onClick={() => void signOut(auth)}
+                title="Sign out"
+                aria-label="Sign out"
+                className="inline-flex items-center justify-center rounded-xl border border-white/15 bg-white/5 p-2 text-white/80 transition hover:bg-white/10 hover:text-white"
+              >
+                <LogOut size={16} />
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={onAuth}
+                className="rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-sm text-white transition hover:bg-white/10"
+              >
+                Log in
+              </button>
 
-          <Link
-            href="/auth"
-            className="hidden rounded-xl border border-fuchsia-500/30 bg-fuchsia-500/10 px-4 py-2 text-sm font-semibold text-white transition hover:bg-fuchsia-500/20 md:block"
-          >
-            Sign up
-          </Link>
+              <Link
+                href="/auth"
+                className="hidden rounded-xl border border-emerald-300/25 bg-emerald-300/10 px-4 py-2 text-sm font-semibold text-emerald-100 transition hover:bg-emerald-300/15 xl:block"
+              >
+                Sign up
+              </Link>
+            </>
+          )}
         </div>
       </div>
     </header>

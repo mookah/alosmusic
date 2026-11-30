@@ -6,6 +6,7 @@ import {
   query,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase-client";
+import { publishable } from "./content-policy";
 
 export type SongDoc = {
   id: string;
@@ -14,8 +15,14 @@ export type SongDoc = {
   genre?: string;
   country?: string;
   audioUrl: string;
+  audioURL?: string;
   coverUrl?: string;
+  coverURL?: string;
   plays: number;
+  streams?: number;
+  adRevenueEnabled?: boolean;
+  premiumEnabled?: boolean;
+  allowDownloads?: boolean;
   createdAt?: any;
 };
 
@@ -30,8 +37,11 @@ export async function fetchLatestSongs(max = 60): Promise<SongDoc[]> {
     const snap = await getDocs(q);
 
     return snap.docs
+      .filter((doc) => publishable(doc.data()))
       .map((d) => {
         const data = d.data() as any;
+        const audioUrl = data.audioUrl || data.audioURL || "";
+        const coverUrl = data.coverUrl || data.coverURL || "";
 
         return {
           id: d.id,
@@ -39,9 +49,15 @@ export async function fetchLatestSongs(max = 60): Promise<SongDoc[]> {
           artist: data.artist || "Unknown Artist",
           genre: data.genre || "",
           country: data.country || "",
-          audioUrl: data.audioUrl || "",
-          coverUrl: data.coverUrl || "",
+          audioUrl,
+          audioURL: audioUrl,
+          coverUrl,
+          coverURL: coverUrl,
           plays: typeof data.plays === "number" ? data.plays : 0,
+          streams: typeof data.streams === "number" ? data.streams : 0,
+          adRevenueEnabled: data.adRevenueEnabled === true,
+          premiumEnabled: data.premiumEnabled === true,
+          allowDownloads: data.allowDownloads,
           createdAt: data.createdAt || null,
         } as SongDoc;
       })

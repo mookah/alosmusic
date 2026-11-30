@@ -1,6 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
+import { Play, Pause, Save, Pencil, Trash2 } from "lucide-react";
+import { normalizeTrack, playMusic } from "@/lib/music-library";
+import { playCount } from "@/lib/content-policy";
+import SongMetrics from "@/components/SongMetrics";
 import { onAuthStateChanged, User } from "firebase/auth";
 import {
   collection,
@@ -40,8 +45,11 @@ type Song = {
   audioURL: string;
   coverURL: string;
   uid: string;
+  plays?: number;
   streams?: number;
   approved?: boolean;
+  adRevenueEnabled?: boolean;
+  premiumEnabled?: boolean;
 };
 
 export default function ProfilePage() {
@@ -56,12 +64,14 @@ export default function ProfilePage() {
   const [bio, setBio] = useState("");
   const [ministry, setMinistry] = useState("");
   const [location, setLocation] = useState("");
-  const [photoURL, setPhotoURL] = useState("/default-avatar.jpg");
+  const [photoURL, setPhotoURL] = useState("/default-cover.jpg");
   const [coverURL, setCoverURL] = useState("/default-cover.jpg");
 
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [coverFile, setCoverFile] = useState<File | null>(null);
   const [songs, setSongs] = useState<Song[]>([]);
+  const [activeSongId, setActiveSongId] = useState("");
+  const [isPlaying, setIsPlaying] = useState(false);
 
   const [editingSongId, setEditingSongId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState("");
@@ -95,14 +105,14 @@ export default function ProfilePage() {
           setBio(data.bio || "");
           setMinistry(data.ministry || "");
           setLocation(data.location || "");
-          setPhotoURL(data.photoURL || "/default-avatar.jpg");
+          setPhotoURL(data.photoURL || "/default-cover.jpg");
           setCoverURL(data.coverURL || "/default-cover.jpg");
         } else {
           setDisplayName(currentUser.displayName || "");
           setBio("");
           setMinistry("");
           setLocation("");
-          setPhotoURL("/default-avatar.jpg");
+          setPhotoURL(currentUser.photoURL || "/default-cover.jpg");
           setCoverURL("/default-cover.jpg");
         }
 
@@ -116,17 +126,24 @@ export default function ProfilePage() {
           (songsSnap) => {
             const mySongs = songsSnap.docs.map((docSnap) => {
               const data = docSnap.data();
+              const normalized = normalizeTrack({
+                ...data,
+                id: docSnap.id,
+              } as Song);
 
               return {
                 id: docSnap.id,
-                title: data.title || "",
-                artist: data.artist || "",
-                genre: data.genre || "",
-                audioURL: data.audioURL || "",
-                coverURL: data.coverURL || "/default-cover.jpg",
+                title: normalized.title,
+                artist: normalized.artist,
+                genre: normalized.genre || "Gospel",
+                audioURL: normalized.audioURL || "",
+                coverURL: normalized.coverURL || "/default-cover.jpg",
                 uid: data.uid || "",
-                streams: data.streams ?? 0,
+                plays: Number(data.plays || 0),
+                streams: Number(data.streams || 0),
                 approved: data.approved ?? false,
+                adRevenueEnabled: Boolean(data.adRevenueEnabled),
+                premiumEnabled: Boolean(data.premiumEnabled),
               };
             }) as Song[];
 
@@ -137,9 +154,9 @@ export default function ProfilePage() {
             setMessage("Failed to load songs.");
           }
         );
-      } catch (error: any) {
+      } catch (error: unknown) {
         console.error("Failed to load profile:", error);
-        setMessage(error?.message || "Failed to load profile.");
+        setMessage(error instanceof Error ? error.message : "Failed to load profile.");
       } finally {
         setLoading(false);
       }
@@ -148,6 +165,27 @@ export default function ProfilePage() {
     return () => {
       unsubAuth();
       if (unsubscribeSongs) unsubscribeSongs();
+    };
+  }, []);
+
+  useEffect(() => {
+    const syncActive = () => {
+      setActiveSongId(localStorage.getItem("alosmusic_active_song") || "");
+    };
+    const onPlayback = (event: Event) => {
+      setIsPlaying(
+        Boolean((event as CustomEvent<{ playing: boolean }>).detail?.playing),
+      );
+    };
+    syncActive();
+    window.addEventListener("alos:active-song-changed", syncActive);
+    window.addEventListener("alos:playback-state", onPlayback);
+    window.dispatchEvent(
+      new CustomEvent("alos:player-control", { detail: { action: "status" } }),
+    );
+    return () => {
+      window.removeEventListener("alos:active-song-changed", syncActive);
+      window.removeEventListener("alos:playback-state", onPlayback);
     };
   }, []);
 
@@ -201,9 +239,9 @@ export default function ProfilePage() {
       setPhotoFile(null);
       setCoverFile(null);
       setMessage("Profile updated successfully.");
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error("Failed to save profile:", error);
-      setMessage(error?.message || "Failed to save profile.");
+      setMessage(error instanceof Error ? error.message : "Failed to save profile.");
     } finally {
       setSaving(false);
     }
@@ -278,15 +316,15 @@ export default function ProfilePage() {
   if (!user) {
     return (
       <SiteShell title="Profile" showTitle={false}>
-        <div className="p-6 text-white">Please sign in to view your profile.</div>
+        <div className="library-empty"><h1>Profile</h1><p>Sign in to manage your artist profile.</p><Link href="/auth" className="music-primary">Log in</Link></div>
       </SiteShell>
     );
   }
 
   return (
     <SiteShell title="Profile" showTitle={false}>
-      <div className="mx-auto w-full max-w-6xl space-y-6">
-        <div className="overflow-hidden rounded-3xl border border-white/10 bg-white/[0.03]">
+      <div className="music-browser profile-workspace mx-auto w-full max-w-6xl space-y-6">
+        <div className="profile-banner">
           <div
             className="h-52 w-full bg-cover bg-center"
             style={{ backgroundImage: `url(${coverURL || "/default-cover.jpg"})` }}
@@ -295,8 +333,12 @@ export default function ProfilePage() {
             <div className="-mt-16 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
               <div className="flex items-end gap-4">
                 <img
-                  src={photoURL || "/default-avatar.jpg"}
+                  src={photoURL || "/default-cover.jpg"}
                   alt="Profile"
+                  onError={(event) => {
+                    if (!event.currentTarget.src.endsWith("/default-cover.jpg"))
+                      event.currentTarget.src = "/default-cover.jpg";
+                  }}
                   className="h-28 w-28 rounded-full border-4 border-black object-cover"
                 />
                 <div className="pb-2">
@@ -312,7 +354,7 @@ export default function ProfilePage() {
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-fuchsia-500/20 bg-fuchsia-500/10 px-4 py-2 text-sm text-fuchsia-300">
+              <div className="profile-count">
                 {songs.length} song{songs.length === 1 ? "" : "s"} uploaded
               </div>
             </div>
@@ -320,7 +362,7 @@ export default function ProfilePage() {
         </div>
 
         <div className="grid gap-6 lg:grid-cols-[1fr_1.2fr]">
-          <div className="rounded-3xl border border-white/10 bg-white/[0.03] p-6">
+          <div className="profile-section">
             <h2 className="mb-4 text-xl font-semibold text-white">Edit Profile</h2>
 
             <form onSubmit={handleSaveProfile} className="space-y-4">
@@ -329,7 +371,7 @@ export default function ProfilePage() {
                 placeholder="Display name"
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
-                className="w-full rounded-2xl border border-white/10 bg-black/50 px-4 py-3 text-white outline-none"
+                className="w-full rounded-md border border-white/10 bg-black/50 px-4 py-3 text-white outline-none"
               />
 
               <textarea
@@ -337,7 +379,7 @@ export default function ProfilePage() {
                 value={bio}
                 onChange={(e) => setBio(e.target.value)}
                 rows={4}
-                className="w-full rounded-2xl border border-white/10 bg-black/50 px-4 py-3 text-white outline-none"
+                className="w-full rounded-md border border-white/10 bg-black/50 px-4 py-3 text-white outline-none"
               />
 
               <input
@@ -345,7 +387,7 @@ export default function ProfilePage() {
                 placeholder="Ministry / Church"
                 value={ministry}
                 onChange={(e) => setMinistry(e.target.value)}
-                className="w-full rounded-2xl border border-white/10 bg-black/50 px-4 py-3 text-white outline-none"
+                className="w-full rounded-md border border-white/10 bg-black/50 px-4 py-3 text-white outline-none"
               />
 
               <input
@@ -353,7 +395,7 @@ export default function ProfilePage() {
                 placeholder="Location"
                 value={location}
                 onChange={(e) => setLocation(e.target.value)}
-                className="w-full rounded-2xl border border-white/10 bg-black/50 px-4 py-3 text-white outline-none"
+                className="w-full rounded-md border border-white/10 bg-black/50 px-4 py-3 text-white outline-none"
               />
 
               <div>
@@ -377,7 +419,7 @@ export default function ProfilePage() {
               </div>
 
               {message && (
-                <div className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white/80">
+                <div className="rounded-md border border-white/10 bg-white/5 px-4 py-3 text-sm text-white/80">
                   {message}
                 </div>
               )}
@@ -385,18 +427,18 @@ export default function ProfilePage() {
               <button
                 type="submit"
                 disabled={saving}
-                className="rounded-2xl bg-fuchsia-600 px-6 py-3 font-semibold text-white"
+                className="music-primary"
               >
-                {saving ? "Saving..." : "Save Profile"}
+                <Save size={16} /> {saving ? "Saving..." : "Save profile"}
               </button>
             </form>
           </div>
 
-          <div className="rounded-3xl border border-white/10 bg-white/[0.03] p-6">
+          <div className="profile-section">
             <h2 className="mb-4 text-xl font-semibold text-white">My Songs</h2>
 
             {songs.length === 0 ? (
-              <div className="rounded-2xl border border-white/10 bg-black/30 p-4 text-white/60">
+              <div className="rounded-md border border-white/10 bg-black/30 p-4 text-white/60">
                 You have not uploaded any songs yet.
               </div>
             ) : (
@@ -408,13 +450,13 @@ export default function ProfilePage() {
                   return (
                     <div
                       key={song.id}
-                      className="rounded-2xl border border-white/10 bg-black/30 p-3"
+                      className="profile-release"
                     >
                       <div className="flex flex-col gap-4 xl:flex-row xl:items-center">
                         <img
                           src={song.coverURL || "/default-cover.jpg"}
                           alt={song.title || "Song cover"}
-                          className="h-16 w-16 rounded-xl object-cover"
+                          className="h-16 w-16 rounded-md object-cover"
                         />
 
                         <div className="min-w-0 flex-1">
@@ -425,42 +467,80 @@ export default function ProfilePage() {
                                 value={editTitle}
                                 onChange={(e) => setEditTitle(e.target.value)}
                                 placeholder="Song title"
-                                className="w-full rounded-xl border border-white/10 bg-black/50 px-3 py-2 text-sm text-white outline-none"
+                                className="w-full rounded-md border border-white/10 bg-black/50 px-3 py-2 text-sm text-white outline-none"
                               />
                               <input
                                 type="text"
                                 value={editArtist}
                                 onChange={(e) => setEditArtist(e.target.value)}
                                 placeholder="Artist"
-                                className="w-full rounded-xl border border-white/10 bg-black/50 px-3 py-2 text-sm text-white outline-none"
+                                className="w-full rounded-md border border-white/10 bg-black/50 px-3 py-2 text-sm text-white outline-none"
                               />
                               <input
                                 type="text"
                                 value={editGenre}
                                 onChange={(e) => setEditGenre(e.target.value)}
                                 placeholder="Genre"
-                                className="w-full rounded-xl border border-white/10 bg-black/50 px-3 py-2 text-sm text-white outline-none"
+                                className="w-full rounded-md border border-white/10 bg-black/50 px-3 py-2 text-sm text-white outline-none"
                               />
                             </div>
                           ) : (
                             <>
                               <div className="truncate font-medium text-white">
-                                {song.title || "Untitled"}
+                                <Link
+                                  href={`/song/${encodeURIComponent(song.id)}`}
+                                  className="hover:text-[#60e1c1] hover:underline"
+                                >
+                                  {song.title || "Untitled"}
+                                </Link>
                               </div>
                               <div className="truncate text-sm text-white/60">
-                                {song.artist || "Unknown Artist"} • {song.genre || "Gospel"}
+                                {song.artist || "Unknown Artist"} &bull; {song.genre || "Gospel"}
                               </div>
-                              <div className="mt-1 text-xs text-white/45">
-                                {song.streams ?? 0} streams •{" "}
-                                {song.approved ? "Approved" : "Pending"}
+                              <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-white/55">
+                                <SongMetrics song={song} />
+                                <span className="text-white/30">&bull;</span>
+                                <span>
+                                  {playCount(song).toLocaleString()} total plays &bull;{" "}
+                                  {song.approved ? "Approved" : "Pending"}
+                                </span>
                               </div>
                             </>
                           )}
                         </div>
 
-                        <audio controls className="w-full xl:w-44">
-                          <source src={song.audioURL} />
-                        </audio>
+                        <button
+                          type="button"
+                          className={`music-icon ${activeSongId === song.id ? "is-active" : ""}`}
+                          title={
+                            activeSongId === song.id && isPlaying
+                              ? "Pause song"
+                              : "Play song"
+                          }
+                          aria-label={
+                            activeSongId === song.id && isPlaying
+                              ? `Pause ${song.title}`
+                              : `Play ${song.title}`
+                          }
+                          disabled={!song.audioURL}
+                          onClick={() => {
+                            if (activeSongId === song.id) {
+                              window.dispatchEvent(
+                                new CustomEvent("alos:player-control", {
+                                  detail: { action: "toggle" },
+                                }),
+                              );
+                            } else {
+                              playMusic(song, songs);
+                            }
+                          }}
+                        >
+                          {activeSongId === song.id && isPlaying ? (
+                            <Pause size={19} fill="currentColor" />
+                          ) : (
+                            <Play size={19} fill="currentColor" />
+                          )}
+                        </button>
                       </div>
 
                       <div className="mt-3 flex flex-wrap gap-2">
@@ -470,7 +550,7 @@ export default function ProfilePage() {
                               type="button"
                               onClick={() => handleSaveSong(song.id)}
                               disabled={isBusy}
-                              className="rounded-xl bg-blue-600 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-500 disabled:opacity-60"
+                              className="rounded-md bg-blue-600 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-500 disabled:opacity-60"
                             >
                               {isBusy ? "Saving..." : "Save Song"}
                             </button>
@@ -479,7 +559,7 @@ export default function ProfilePage() {
                               type="button"
                               onClick={cancelEditSong}
                               disabled={isBusy}
-                              className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs font-semibold text-white hover:bg-white/10 disabled:opacity-60"
+                              className="rounded-md border border-white/10 bg-white/5 px-3 py-2 text-xs font-semibold text-white hover:bg-white/10 disabled:opacity-60"
                             >
                               Cancel
                             </button>
@@ -490,33 +570,31 @@ export default function ProfilePage() {
                               type="button"
                               onClick={() => startEditSong(song)}
                               disabled={isBusy}
-                              className="rounded-xl bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-60"
+                              className="music-icon" title="Edit song" aria-label="Edit song"
                             >
-                              Edit
+                              <Pencil size={16} />
                             </button>
 
                             <button
                               type="button"
                               onClick={() => handleDeleteSong(song)}
                               disabled={isBusy}
-                              className="rounded-xl bg-red-600 px-3 py-2 text-xs font-semibold text-white hover:bg-red-500 disabled:opacity-60"
+                              className="music-icon text-red-300" title="Delete song" aria-label="Delete song"
                             >
-                              {isBusy ? "Deleting..." : "Delete"}
+                              <Trash2 size={16} />
                             </button>
 
                             {isAdmin && (
-                              <button
-                                type="button"
-                                onClick={() => handleToggleApproval(song)}
-                                disabled={isBusy}
-                                className="rounded-xl bg-amber-600 px-3 py-2 text-xs font-semibold text-white hover:bg-amber-500 disabled:opacity-60"
+                              <Link
+                                href="/moderation"
+                                className="rounded-md bg-amber-600 px-3 py-2 text-xs font-semibold text-white hover:bg-amber-500 disabled:opacity-60"
                               >
-                                {song.approved ? "Unapprove" : "Approve"}
-                              </button>
+                                Gospel & rights review
+                              </Link>
                             )}
 
                             {isAdmin && (
-                              <div className="rounded-xl border border-red-500/20 bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-300">
+                              <div className="rounded-md border border-red-500/20 bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-300">
                                 Admin can remove copyright or unwanted uploads
                               </div>
                             )}
