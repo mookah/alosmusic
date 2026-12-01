@@ -41,6 +41,7 @@
     "node_modules",
     ".qa-tools",
     "Function",
-    "stream-server"
+    "stream-server",
+    "mobile"
   ]
 }

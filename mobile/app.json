@@ -1,0 +1,70 @@
+{
+  "expo": {
+    "name": "ALOSMusic",
+    "slug": "alosmusic",
+    "scheme": "alosmusic",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#100b10",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#1a0c18"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.alosmusic.app",
+      "buildNumber": "1",
+      "associatedDomains": ["applinks:www.alosmusic.com", "applinks:alosmusic.com"],
+      "infoPlist": {
+        "UIBackgroundModes": ["audio"],
+        "NSMicrophoneUsageDescription": "Not used directly; required only if audio recording features are added."
+      }
+    },
+    "android": {
+      "package": "com.alosmusic.app",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#34162c"
+      },
+      "permissions": [
+        "android.permission.INTERNET",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
+      ],
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "www.alosmusic.com",
+              "pathPrefix": "/song/"
+            },
+            {
+              "scheme": "https",
+              "host": "www.alosmusic.com",
+              "pathPrefix": "/artist/"
+            }
+          ],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
+      ]
+    },
+    "plugins": [
+      [
+        "expo-av",
+        {
+          "microphonePermission": false
+        }
+      ]
+    ],
+    "extra": {
+      "apiBaseUrl": "https://www.alosmusic.com"
+    }
+  }
+}
