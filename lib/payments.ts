@@ -39,7 +39,48 @@ export async function verifyPurchase(transactionId: string) {
     )
       throw new Error("Payment does not match this order");
     if (order.status === "paid")
-      return { orderId: orderSnap.id, songId: order.songId, uid: order.uid };
+      return {
+        orderId: orderSnap.id,
+        songId: order.songId || "",
+        artistId: order.artistId || "",
+        uid: order.uid,
+        type: order.type || "sale",
+        amountMinor: order.amountMinor,
+        currency: order.currency,
+      };
+
+    const earned = Math.round(
+      (order.amountMinor * order.artistShareBps) / 10000,
+    );
+
+    if (order.type === "tip") {
+      transaction.update(orderRef, {
+        status: "paid",
+        providerTransactionId: String(payment.id),
+        paidAt: Timestamp.now(),
+        artistRevenueMinor: earned,
+      });
+      transaction.set(db.collection("artistLedger").doc(orderSnap.id), {
+        artistId: order.artistId,
+        songId: order.songId || "",
+        type: "tip",
+        currency: order.currency,
+        grossMinor: order.amountMinor,
+        artistRevenueMinor: earned,
+        donorNote: order.donorNote || "",
+        createdAt: Timestamp.now(),
+      });
+      return {
+        orderId: orderSnap.id,
+        songId: order.songId || "",
+        artistId: order.artistId,
+        uid: order.uid,
+        type: "tip",
+        amountMinor: order.amountMinor,
+        currency: order.currency,
+      };
+    }
+
     const songRef = db.collection("songs").doc(order.songId);
     const song = await transaction.get(songRef);
     if (
@@ -48,9 +89,7 @@ export async function verifyPurchase(transactionId: string) {
       !song.data()?.premiumEnabled
     )
       throw new Error("Release needs reconciliation before delivery");
-    const earned = Math.round(
-      (order.amountMinor * order.artistShareBps) / 10000,
-    );
+
     transaction.update(orderRef, {
       status: "paid",
       providerTransactionId: String(payment.id),
@@ -83,6 +122,14 @@ export async function verifyPurchase(transactionId: string) {
       revenueMinor: FieldValue.increment(earned),
       revenueCurrency: order.currency,
     });
-    return { orderId: orderSnap.id, songId: order.songId, uid: order.uid };
+    return {
+      orderId: orderSnap.id,
+      songId: order.songId,
+      artistId: order.artistId,
+      uid: order.uid,
+      type: "sale",
+      amountMinor: order.amountMinor,
+      currency: order.currency,
+    };
   });
 }

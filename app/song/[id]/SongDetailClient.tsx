@@ -18,6 +18,7 @@ import {
 import SiteShell from "@/components/Site/SiteShell";
 import SongCommerce from "@/components/SongCommerce";
 import SongDates from "@/components/SongDates";
+import TipArtistButton from "@/components/TipArtistButton";
 import { db } from "@/lib/firebase";
 import { playCount, publishable } from "@/lib/content-policy";
 import {
@@ -237,6 +238,12 @@ export default function SongDetailClient({
                 </button>
 
                 <SongCommerce song={song} />
+
+                <TipArtistButton
+                  artistId={song.uid}
+                  artistName={song.artist}
+                  songId={song.id}
+                />
 
                 <button
                   type="button"

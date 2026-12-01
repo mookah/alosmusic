@@ -3,6 +3,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { Timestamp } from "firebase-admin/firestore";
 import { services, requireUser } from "@/lib/server-services";
 import { publishable } from "@/lib/content-policy";
+import {
+  CURRENCY_META,
+  isMethodAllowedForCurrency,
+  isSupportedCurrency,
+} from "@/lib/african-payments";
 
 export async function GET(request: NextRequest) {
   const songId = request.nextUrl.searchParams.get("song") || "";
@@ -17,6 +22,7 @@ export async function GET(request: NextRequest) {
         { status: 404 },
       );
     const data = song.data()!;
+    const currency = isSupportedCurrency(data.currency) ? data.currency : "ZMW";
     return NextResponse.json({
       available:
         data.premiumEnabled === true &&
@@ -26,7 +32,8 @@ export async function GET(request: NextRequest) {
         process.env.FLW_SECRET_KEY && process.env.SITE_URL,
       ),
       amountMinor: data.priceMinor || 0,
-      currency: data.currency || "ZMW",
+      currency,
+      methods: CURRENCY_META[currency].methods,
       quality: data.premiumQualityLabel || "Lossless master",
     });
   } catch {
@@ -36,6 +43,7 @@ export async function GET(request: NextRequest) {
     );
   }
 }
+
 export async function POST(request: NextRequest) {
   if (!process.env.FLW_SECRET_KEY || !process.env.SITE_URL)
     return NextResponse.json(
@@ -50,10 +58,7 @@ export async function POST(request: NextRequest) {
         { status: 400 },
       );
     const { songId, method } = await request.json();
-    if (
-      !/^[\w-]{1,160}$/.test(songId || "") ||
-      !["card", "mobilemoneyzambia"].includes(method)
-    )
+    if (!/^[\w-]{1,160}$/.test(songId || "") || typeof method !== "string")
       return NextResponse.json({ error: "Invalid purchase" }, { status: 400 });
     const { db } = services();
     const [songSnap, assetsSnap, existing] = await Promise.all([
@@ -69,16 +74,18 @@ export async function POST(request: NextRequest) {
     if (existing.exists) return NextResponse.json({ owned: true });
     const song = songSnap.data(),
       assets = assetsSnap.data();
+    const currency = isSupportedCurrency(song?.currency) ? song.currency : null;
     if (
       !song ||
+      !currency ||
+      !isMethodAllowedForCurrency(currency, method) ||
       !publishable(song) ||
       song.premiumEnabled !== true ||
       song.qualityStatus !== "approved" ||
       !assets?.masterPath?.startsWith(`masters/${song.uid}/`) ||
       !Number.isInteger(song.priceMinor) ||
       song.priceMinor <= 0 ||
-      song.priceMinor > 10000000 ||
-      song.currency !== "ZMW"
+      song.priceMinor > 10000000
     )
       return NextResponse.json(
         {
@@ -95,12 +102,13 @@ export async function POST(request: NextRequest) {
       .collection("orders")
       .doc(reference)
       .set({
+        type: "sale",
         uid: user.uid,
         email: user.email,
         songId,
         artistId: song.uid,
         amountMinor: song.priceMinor,
-        currency: "ZMW",
+        currency,
         artistShareBps: share,
         status: "pending",
         createdAt: Timestamp.now(),
@@ -114,7 +122,7 @@ export async function POST(request: NextRequest) {
       body: JSON.stringify({
         tx_ref: reference,
         amount: song.priceMinor / 100,
-        currency: "ZMW",
+        currency,
         payment_options: method,
         redirect_url: `${process.env.SITE_URL.replace(/\/$/, "")}/purchase`,
         customer: { email: user.email, name: user.name || user.email },

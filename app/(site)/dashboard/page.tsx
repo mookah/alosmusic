@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 
 import SiteShell from "@/components/Site/SiteShell";
+import ArtistPayoutWallet from "@/components/ArtistPayoutWallet";
 import { auth, db } from "@/lib/firebase";
 import {
   playCount,
@@ -693,13 +694,13 @@ export default function ArtistDashboardPage() {
                 </div>
               </div>
 
-              <div className="border-t border-white/10 bg-black/20 px-5 py-4 text-xs leading-5 text-white/40 md:px-6">
-                Recorded earnings are
-                not a payout balance.
-                Payout processing is not
-                connected yet.
+              <div className="border-t border-white/10 bg-black/20 px-5 py-4 text-xs leading-5 text-white/50 md:px-6">
+                Track all verified master sales, fan blessings, and settled sponsorships below and withdraw to Mobile Money or Bank.
               </div>
             </section>
+
+            {/* ARTIST PAYOUT WALLET */}
+            <ArtistPayoutWallet user={user} />
 
             {/* CATALOG */}
             <section>

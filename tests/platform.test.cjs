@@ -465,3 +465,49 @@ test("SEO JSON-LD helpers generate valid MusicRecording and WebSite schemas", ()
   assert.equal(song.interactionStatistic.userInteractionCount, 420);
   assert.equal(song.offers.price, "15.00");
 });
+test("verified fan tips credit artist ledger once with configured tip share", async () => {
+  const db = database({
+    "orders/alos_tip_1": {
+      type: "tip",
+      uid: "fan-1",
+      artistId: "artist-1",
+      songId: "song-1",
+      email: "fan@example.test",
+      amountMinor: 5000,
+      currency: "ZMW",
+      artistShareBps: 8500,
+      donorNote: "Be blessed!",
+      status: "pending",
+    },
+  });
+  const payment = {
+    status: "successful",
+    id: 555,
+    tx_ref: "alos_tip_1",
+    amount: 50,
+    currency: "ZMW",
+    customer: { email: "fan@example.test" },
+  };
+  const api = load(
+    "lib/payments.ts",
+    {
+      "firebase-admin/firestore": admin,
+      "./server-services": { services: () => ({ db }) },
+      "./content-policy": policy,
+    },
+    {
+      fetch: async () => ({
+        ok: true,
+        json: async () => ({ status: "success", data: payment }),
+      }),
+    },
+  );
+  const res = await api.verifyPurchase("555");
+  assert.equal(res.type, "tip");
+  assert.equal(
+    db.records.get("artistLedger/alos_tip_1").artistRevenueMinor,
+    4250,
+  );
+  assert.equal(db.records.get("artistLedger/alos_tip_1").type, "tip");
+  assert.equal(db.records.get("orders/alos_tip_1").status, "paid");
+});

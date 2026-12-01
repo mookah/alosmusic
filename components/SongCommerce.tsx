@@ -18,6 +18,7 @@ type Offer = {
   amountMinor: number;
   currency: string;
   quality: string;
+  methods?: { id: string; label: string; subtitle: string; kind: string }[];
 };
 export default function SongCommerce({ song }: { song: MusicTrack }) {
   const [open, setOpen] = useState(false),
@@ -85,6 +86,9 @@ export default function SongCommerce({ song }: { song: MusicTrack }) {
         const data = await response.json();
         if (!response.ok) throw new Error(data.error);
         setOffer(data);
+        if (Array.isArray(data.methods) && data.methods.length > 0) {
+          setMethod(data.methods[0].id);
+        }
       })
       .catch((error: Error) => {
         if (error.name !== "AbortError") setMessage(error.message);
@@ -242,26 +246,38 @@ export default function SongCommerce({ song }: { song: MusicTrack }) {
                   </div>
                   <fieldset className="payment-methods">
                     <legend>Payment method</legend>
-                    <label>
-                      <input
-                        type="radio"
-                        name={`payment-${song.id}`}
-                        checked={method === "mobilemoneyzambia"}
-                        onChange={() => setMethod("mobilemoneyzambia")}
-                      />
-                      <Smartphone size={21} />
-                      <span>Mobile money</span>
-                    </label>
-                    <label>
-                      <input
-                        type="radio"
-                        name={`payment-${song.id}`}
-                        checked={method === "card"}
-                        onChange={() => setMethod("card")}
-                      />
-                      <CreditCard size={21} />
-                      <span>Debit / credit card</span>
-                    </label>
+                    {(offer.methods && offer.methods.length > 0
+                      ? offer.methods
+                      : [
+                          {
+                            id: "mobilemoneyzambia",
+                            label: "Mobile money",
+                            subtitle: "MTN, Airtel, Zamtel",
+                            kind: "mobile_money",
+                          },
+                          {
+                            id: "card",
+                            label: "Debit / credit card",
+                            subtitle: "Visa / Mastercard",
+                            kind: "card",
+                          },
+                        ]
+                    ).map((opt) => (
+                      <label key={opt.id}>
+                        <input
+                          type="radio"
+                          name={`payment-${song.id}`}
+                          checked={method === opt.id}
+                          onChange={() => setMethod(opt.id)}
+                        />
+                        {opt.kind === "mobile_money" ? (
+                          <Smartphone size={21} />
+                        ) : (
+                          <CreditCard size={21} />
+                        )}
+                        <span>{opt.label}</span>
+                      </label>
+                    ))}
                   </fieldset>
                   {!offer.paymentsReady && (
                     <p className="purchase-notice">

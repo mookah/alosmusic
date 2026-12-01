@@ -2,6 +2,7 @@
 
 import SongMetrics from "@/components/SongMetrics";
 import SongCommerce from "@/components/SongCommerce";
+import TipArtistButton from "@/components/TipArtistButton";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
@@ -532,6 +533,8 @@ export default function ArtistProfileClient({
                 <span>▶</span>
                 <span>Play</span>
               </button>
+
+              <TipArtistButton artistId={id} artistName={displayName} />
 
               <button
                 type="button"

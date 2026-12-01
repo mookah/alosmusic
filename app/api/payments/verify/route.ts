@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireUser, services } from "@/lib/server-services";
 import { verifyPurchase } from "@/lib/payments";
+
 export async function POST(request: NextRequest) {
   try {
     const user = await requireUser(request);
@@ -13,7 +14,13 @@ export async function POST(request: NextRequest) {
     const result = await verifyPurchase(String(transactionId));
     if (result.orderId !== reference || result.uid !== user.uid)
       return NextResponse.json({ error: "Order mismatch" }, { status: 409 });
-    return NextResponse.json({ songId: result.songId });
+    return NextResponse.json({
+      songId: result.songId,
+      artistId: result.artistId,
+      type: result.type,
+      amountMinor: result.amountMinor,
+      currency: result.currency,
+    });
   } catch {
     return NextResponse.json(
       {

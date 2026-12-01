@@ -99,6 +99,19 @@ export default function AdminDashboardPage() {
   const [selectedYear, setSelectedYear] = useState("");
   const [artistQuery, setArtistQuery] = useState("");
   const [dateFilter, setDateFilter] = useState("");
+  const [payoutRequests, setPayoutRequests] = useState<
+    {
+      id: string;
+      artistName: string;
+      currency: string;
+      amountMinor: number;
+      channel: string;
+      accountNumber: string;
+      accountName: string;
+      status: string;
+    }[]
+  >([]);
+  const [payoutBusy, setPayoutBusy] = useState("");
 
   useEffect(() => {
     return onAuthStateChanged(auth, async (current) => {
@@ -122,6 +135,13 @@ export default function AdminDashboardPage() {
         setData(payload);
         if (payload.uploads?.years?.length) {
           setSelectedYear(payload.uploads.years[0]);
+        }
+        const payoutsRes = await fetch("/api/admin/payouts", {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (payoutsRes.ok) {
+          const payoutsJson = await payoutsRes.json();
+          setPayoutRequests(payoutsJson.requests || []);
         }
       } catch (err) {
         setError(
@@ -162,6 +182,39 @@ export default function AdminDashboardPage() {
       artist.artistName.toLowerCase().includes(term),
     );
   }, [data, artistQuery]);
+
+  async function handlePayoutDecision(
+    requestId: string,
+    status: "paid" | "rejected",
+  ) {
+    if (!user) return;
+    const transferReference =
+      status === "paid"
+        ? window.prompt("Enter Mobile Money / Bank transfer reference:") || ""
+        : "";
+    if (status === "paid" && !transferReference.trim()) return;
+    setPayoutBusy(requestId);
+    try {
+      const token = await user.getIdToken();
+      const res = await fetch("/api/admin/payouts", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ requestId, status, transferReference }),
+      });
+      if (res.ok) {
+        setPayoutRequests((prev) =>
+          prev.map((req) =>
+            req.id === requestId ? { ...req, status } : req,
+          ),
+        );
+      }
+    } finally {
+      setPayoutBusy("");
+    }
+  }
 
   function exportArtistsCsv() {
     if (!data) return;
@@ -535,6 +588,73 @@ export default function AdminDashboardPage() {
                   </tbody>
                 </table>
               </div>
+            </section>
+
+            {/* ARTIST PAYOUT REQUESTS QUEUE */}
+            <section className="rounded-[26px] border border-white/10 bg-white/[0.03] p-6">
+              <h2 className="text-lg font-bold text-white">
+                Artist Withdrawal Requests
+              </h2>
+              <p className="mt-1 text-xs text-white/55">
+                Approve and record Mobile Money or Bank disbursements requested
+                from Artist Studio.
+              </p>
+              {payoutRequests.length === 0 ? (
+                <p className="mt-4 text-xs text-white/50">
+                  No artist withdrawal requests yet.
+                </p>
+              ) : (
+                <div className="mt-4 space-y-2.5">
+                  {payoutRequests.map((req) => (
+                    <div
+                      key={req.id}
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-black/25 p-4 text-xs"
+                    >
+                      <div>
+                        <div className="font-bold text-white">
+                          {req.artistName} &bull;{" "}
+                          {formatCurrencyTotals({
+                            [req.currency]: req.amountMinor,
+                          })}
+                        </div>
+                        <div className="mt-0.5 text-white/55">
+                          {req.channel} &bull; {req.accountName} (
+                          {req.accountNumber})
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="rounded-full border border-white/15 bg-white/5 px-2.5 py-1 text-[10px] font-bold uppercase text-white/80">
+                          {req.status}
+                        </span>
+                        {req.status === "pending" && (
+                          <>
+                            <button
+                              type="button"
+                              disabled={payoutBusy === req.id}
+                              onClick={() =>
+                                void handlePayoutDecision(req.id, "paid")
+                              }
+                              className="rounded-full bg-[#60e1c1] px-3.5 py-1.5 text-[11px] font-bold text-[#081b15]"
+                            >
+                              Mark Paid
+                            </button>
+                            <button
+                              type="button"
+                              disabled={payoutBusy === req.id}
+                              onClick={() =>
+                                void handlePayoutDecision(req.id, "rejected")
+                              }
+                              className="rounded-full border border-red-400/30 bg-red-400/10 px-3 py-1.5 text-[11px] font-bold text-red-200"
+                            >
+                              Reject
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </section>
 
             {/* GOOGLE ADS & MONETIZATION READINESS */}

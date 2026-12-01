@@ -20,8 +20,8 @@ service cloud.firestore {
         && request.resource.data.premiumEnabled == false
         && request.resource.data.adRevenueEnabled == false
         && request.resource.data.streams == 0 && request.resource.data.revenueCents == 0
-        && request.resource.data.currency == 'ZMW'
-        && request.resource.data.priceMinor is int && request.resource.data.priceMinor >= 0 && request.resource.data.priceMinor <= 1000000
+        && request.resource.data.currency in ['ZMW','NGN','KES','GHS','ZAR','TZS','UGX','USD']
+        && request.resource.data.priceMinor is int && request.resource.data.priceMinor >= 0 && request.resource.data.priceMinor <= 10000000
         && request.resource.data.genre in ['Gospel','Worship','Praise','Afro Gospel','Acoustic','Choir'];
       // Published audio, prices, counters, approvals and revenue are server-owned.
       allow update: if owns(resource.data.uid) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['allowDownloads']);
@@ -38,6 +38,8 @@ service cloud.firestore {
       allow update, delete: if false;
     }
     match /artistLedger/{id} { allow read: if owns(resource.data.artistId) || moderator(); allow write: if false; }
+    match /payoutRequests/{id} { allow read: if owns(resource.data.artistId) || moderator(); allow write: if false; }
+    match /payoutProfiles/{uid} { allow read: if owns(uid) || moderator(); allow write: if false; }
     match /orders/{id} { allow read: if owns(resource.data.uid) || moderator(); allow write: if false; }
     match /adCampaigns/{id} { allow read: if resource.data.active == true || moderator(); allow write: if false; }
     match /users/{uid} {
