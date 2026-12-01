@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import Image from "next/image";
+import SiteRatingBadge from "@/components/SiteRatingBadge";
 
 export default function SiteFooter() {
   return (
@@ -43,7 +44,7 @@ export default function SiteFooter() {
               and grow your audience across Africa.
             </p>
 
-            <div className="mt-3 flex flex-wrap gap-2.5">
+            <div className="mt-3 flex flex-wrap items-center gap-2.5">
               <Link
                 href="/upload"
                 className="inline-flex rounded-xl bg-[#60e1c1] px-4 py-2 text-xs font-semibold text-[#081b15] transition hover:bg-[#80f0d5]"
@@ -56,6 +57,7 @@ export default function SiteFooter() {
               >
                 Artist Studio
               </Link>
+              <SiteRatingBadge />
             </div>
           </div>
         </div>
@@ -78,6 +80,9 @@ export default function SiteFooter() {
           </Link>
           <Link href="/artists" className="block hover:text-white">
             Artists
+          </Link>
+          <Link href="/reviews" className="block text-amber-300/90 hover:text-amber-200">
+            Reviews &amp; Ratings
           </Link>
           <Link href="/library" className="block hover:text-white">
             Your Library

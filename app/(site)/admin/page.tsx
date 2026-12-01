@@ -19,6 +19,7 @@ import {
   Wallet,
 } from "lucide-react";
 import SiteShell from "@/components/Site/SiteShell";
+import AdminReviewsPanel from "@/components/AdminReviewsPanel";
 import { auth } from "@/lib/firebase-client";
 
 const MONTHS = [
@@ -728,6 +729,9 @@ export default function AdminDashboardPage() {
                 ))}
               </div>
             </section>
+
+            {/* COMMUNITY RATINGS & REVIEWS MODERATION */}
+            <AdminReviewsPanel user={user} />
           </>
         )}
       </div>

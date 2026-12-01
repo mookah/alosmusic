@@ -15,6 +15,7 @@ import {
   LogOut,
   ShieldCheck,
   Sparkles,
+  Star,
   UploadCloud,
   UserRound,
   Users,
@@ -29,6 +30,7 @@ const DISCOVER_NAV = [
   { href: "/trending", label: "Trending", icon: Flame },
   { href: "/artists", label: "Artists", icon: Users },
   { href: "/playlists", label: "Playlists", icon: ListMusic },
+  { href: "/reviews", label: "Rate & Reviews", icon: Star },
 ];
 
 const LIBRARY_NAV = [

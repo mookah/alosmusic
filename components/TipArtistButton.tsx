@@ -279,8 +279,8 @@ export default function TipArtistButton({
 
               {paymentsReady === false && (
                 <p className="mt-3 rounded-xl border border-amber-300/25 bg-amber-300/10 p-3 text-xs text-amber-100">
-                  Live checkout opens as soon as Flutterwave credentials
-                  (`FLW_SECRET_KEY`) are activated in production.
+                  Live Mobile Money &amp; Card checkout is opening soon. Check
+                  back shortly to send blessings directly to artists!
                 </p>
               )}
 

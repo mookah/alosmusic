@@ -2,6 +2,8 @@
 
 # dependencies
 /node_modules
+/mobile/node_modules
+/mobile/.expo
 /.npm-cache/
 /.qa-tools/
 /.pnp
