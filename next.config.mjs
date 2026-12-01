@@ -20,6 +20,15 @@ const nextConfig = {
       },
     ],
   },
+  async redirects() {
+    return [
+      { source: "/review", destination: "/reviews", permanent: true },
+      { source: "/rate", destination: "/reviews", permanent: true },
+      { source: "/rating", destination: "/reviews", permanent: true },
+      { source: "/ratings", destination: "/reviews", permanent: true },
+      { source: "/artist-profile", destination: "/profile", permanent: true },
+    ];
+  },
   async headers() {
     return [
       {

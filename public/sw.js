@@ -1,4 +1,4 @@
-const CACHE_NAME = "alosmusic-shell-v1";
+const CACHE_NAME = "alosmusic-shell-v2";
 const PRECACHE_URLS = [
   "/manifest.json",
   "/logo.png",

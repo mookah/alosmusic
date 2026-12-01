@@ -16,6 +16,7 @@ const DRAWER_LINKS = [
   { href: "/library", label: "Your Library" },
   { href: "/trending", label: "Trending" },
   { href: "/playlists", label: "Playlists" },
+  { href: "/reviews", label: "Rate & Reviews" },
   { href: "/upload", label: "Upload Release" },
   { href: "/monetize", label: "Monetize Guide" },
   { href: "/dashboard", label: "Artist Studio & Earnings" },

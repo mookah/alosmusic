@@ -51,6 +51,7 @@ export default function MobileSidebar({
           <Link onClick={onClose} className={item("/artists")} href="/artists">Artists</Link>
           <Link onClick={onClose} className={item("/playlists")} href="/playlists">Playlists</Link>
           <Link onClick={onClose} className={item("/charts")} href="/charts">Charts</Link>
+          <Link onClick={onClose} className={item("/reviews")} href="/reviews">Rate &amp; Reviews</Link>
           <Link onClick={onClose} className={item("/upload")} href="/upload">Upload</Link>
         </div>
 
