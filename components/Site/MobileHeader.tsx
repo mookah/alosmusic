@@ -67,12 +67,12 @@ export default function MobileHeader({ onAuth }: { onAuth: () => void }) {
               <Menu size={18} />
             </button>
 
-            <LogoMark href="/" size={34} variant={variant} />
+            <LogoMark href="/" size={44} variant={variant} />
 
             <div className="min-w-0">
               <Link
                 href="/"
-                className="block truncate text-sm font-bold tracking-[0.08em] text-white"
+                className="block truncate text-base font-extrabold tracking-[0.1em] text-white"
               >
                 ALOSMUSIC
               </Link>
@@ -124,12 +124,15 @@ export default function MobileHeader({ onAuth }: { onAuth: () => void }) {
             onClick={(event) => event.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b border-white/10 pb-4">
-              <div>
-                <div className="text-sm font-bold tracking-[0.14em]">
-                  ALOSMUSIC
-                </div>
-                <div className="text-[11px] text-white/50">
-                  Stream, upload, earn
+              <div className="flex items-center gap-3">
+                <LogoMark size={42} variant="active" />
+                <div>
+                  <div className="text-sm font-extrabold tracking-[0.14em]">
+                    ALOSMUSIC
+                  </div>
+                  <div className="text-[11px] text-white/50">
+                    Stream, upload, earn
+                  </div>
                 </div>
               </div>
               <button

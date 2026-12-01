@@ -2,7 +2,14 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { createPortal } from "react-dom";
-import { CreditCard, Download, Smartphone, ShoppingBag, X } from "lucide-react";
+import {
+  CreditCard,
+  Download,
+  Loader2,
+  Smartphone,
+  ShoppingBag,
+  X,
+} from "lucide-react";
 import { auth } from "@/lib/firebase-client";
 import type { MusicTrack } from "@/lib/music-library";
 type Offer = {
@@ -17,9 +24,55 @@ export default function SongCommerce({ song }: { song: MusicTrack }) {
     [offer, setOffer] = useState<Offer | null>(null);
   const [method, setMethod] = useState("mobilemoneyzambia"),
     [busy, setBusy] = useState(false),
+    [downloading, setDownloading] = useState(false),
+    [downloadNotice, setDownloadNotice] = useState(""),
     [message, setMessage] = useState("");
   const dialogRef = useRef<HTMLDivElement>(null);
   const canDownload = Boolean(song.audioURL) && song.allowDownloads !== false;
+
+  useEffect(() => {
+    if (!downloadNotice) return;
+    const timer = setTimeout(() => setDownloadNotice(""), 3200);
+    return () => clearTimeout(timer);
+  }, [downloadNotice]);
+
+  async function handleDownload() {
+    if (!song.audioURL) {
+      setDownloadNotice("Audio is not available for download yet.");
+      return;
+    }
+    if (song.allowDownloads === false) {
+      setDownloadNotice(
+        "Free downloads are off for this release. Tap Buy HQ to support the artist.",
+      );
+      return;
+    }
+    if (downloading) return;
+    setDownloading(true);
+    try {
+      const response = await fetch(
+        `/api/download?song=${encodeURIComponent(song.id)}&mode=url`,
+      );
+      const data = await response.json();
+      if (!response.ok || !data.url) {
+        throw new Error(data.error || "Download could not start.");
+      }
+      const link = document.createElement("a");
+      link.href = data.url;
+      link.download = data.filename || `${song.title || "song"}.mp3`;
+      link.rel = "noopener noreferrer";
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      setDownloadNotice(`Downloading "${song.title}"...`);
+    } catch (err) {
+      setDownloadNotice(
+        err instanceof Error ? err.message : "Download temporarily unavailable.",
+      );
+    } finally {
+      setDownloading(false);
+    }
+  }
   useEffect(() => {
     if (!open) return;
     const controller = new AbortController();
@@ -108,8 +161,17 @@ export default function SongCommerce({ song }: { song: MusicTrack }) {
   }
   return (
     <>
+      {downloadNotice &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div className="music-toast" role="status">
+            {downloadNotice}
+          </div>,
+          document.body,
+        )}
       <div className="song-commerce">
-        <a
+        <button
+          type="button"
           className={`music-icon ${canDownload ? "" : "download-disabled"}`}
           title={
             canDownload
@@ -117,18 +179,15 @@ export default function SongCommerce({ song }: { song: MusicTrack }) {
               : "Free downloads are not enabled by this artist"
           }
           aria-label={`Download ${song.title}`}
-          aria-disabled={!canDownload}
-          href={
-            canDownload
-              ? `/api/download?song=${encodeURIComponent(song.id)}`
-              : undefined
-          }
-          onClick={(event) => {
-            if (!canDownload) event.preventDefault();
-          }}
+          aria-busy={downloading}
+          onClick={() => void handleDownload()}
         >
-          <Download size={17} />
-        </a>
+          {downloading ? (
+            <Loader2 size={16} className="animate-spin text-[#60e1c1]" />
+          ) : (
+            <Download size={17} />
+          )}
+        </button>
         <button
           className="song-buy"
           title={`Buy a high-quality edition of ${song.title}`}

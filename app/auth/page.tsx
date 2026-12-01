@@ -151,18 +151,18 @@ export default function AuthPage() {
       <div className="relative mx-auto flex min-h-[calc(100vh-4rem)] max-w-[520px] items-center justify-center">
         <div className="w-full">
           <div className="mb-7 text-center">
-            <Link href="/" className="inline-flex items-center justify-center gap-3">
-              <span className="relative flex h-13 w-13 items-center justify-center overflow-hidden rounded-2xl border border-white/10 bg-white/[0.04] shadow-[0_0_30px_rgba(96,225,193,0.14)]">
+            <Link href="/" className="inline-flex items-center justify-center gap-3.5">
+              <span className="relative flex h-16 w-16 items-center justify-center overflow-hidden rounded-2xl border border-white/15 bg-black/75 p-1.5 shadow-[0_0_30px_rgba(96,225,193,0.2)]">
                 <Image
                   src="/logo.png"
                   alt="ALOSMusic"
-                  width={38}
-                  height={38}
-                  className="object-contain"
+                  width={54}
+                  height={54}
+                  className="h-full w-full object-contain"
                   priority
                 />
               </span>
-              <span className="text-lg font-black tracking-[0.18em] text-white">
+              <span className="text-xl font-black tracking-[0.18em] text-white">
                 ALOSMUSIC
               </span>
             </Link>

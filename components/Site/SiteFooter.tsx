@@ -1,15 +1,32 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 
 export default function SiteFooter() {
   return (
     <footer className="mt-10 border-t border-white/10 pt-8 text-white/60">
       <div className="grid gap-8 md:grid-cols-4">
         <div className="md:col-span-2">
-          <div className="text-sm font-bold tracking-[0.14em] text-white">
-            ALOSMUSIC
-          </div>
+          <Link href="/" className="inline-flex items-center gap-3">
+            <div className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-2xl border border-white/15 bg-black/75 p-1 shadow-[0_0_24px_rgba(96,225,193,0.18)]">
+              <Image
+                src="/logo.png"
+                alt="ALOSMusic"
+                width={42}
+                height={42}
+                className="h-full w-full object-contain"
+              />
+            </div>
+            <div>
+              <div className="text-base font-black tracking-[0.16em] text-white">
+                ALOSMUSIC
+              </div>
+              <div className="text-[11px] text-[#60e1c1]">
+                Africa&apos;s Gospel Sound
+              </div>
+            </div>
+          </Link>
 
           <p className="mt-2 max-w-md text-xs leading-relaxed text-white/55">
             Africa&apos;s leading gospel music streaming and creator platform.

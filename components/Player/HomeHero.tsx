@@ -57,11 +57,20 @@ export default function HomeHero({ songs }: { songs: MusicTrack[] }) {
   return (
     <section className="home-music-hero" aria-label="Featured gospel player">
       <header>
-        <div>
-          <span className="music-eyebrow">
-            GOSPEL MUSIC. INDEPENDENT VOICES.
-          </span>
-          <h1>ALOSMUSIC</h1>
+        <div className="flex items-center gap-3.5">
+          <div className="hidden h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-white/15 bg-black/70 p-1 shadow-[0_0_24px_rgba(96,225,193,0.2)] sm:flex">
+            <img
+              src="/logo.png"
+              alt="ALOSMusic logo"
+              className="h-full w-full object-contain"
+            />
+          </div>
+          <div>
+            <span className="music-eyebrow">
+              GOSPEL MUSIC. INDEPENDENT VOICES.
+            </span>
+            <h1>ALOSMUSIC</h1>
+          </div>
         </div>
         <button
           className="music-icon"

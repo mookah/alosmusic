@@ -41,21 +41,21 @@ export default function Topbar({ onAuth }: { onAuth?: () => void }) {
         <div className="flex items-center gap-8">
           <Link href="/" className="group flex items-center gap-3">
             <div className="relative">
-              <div className="absolute inset-0 rounded-2xl bg-emerald-300/15 blur-xl transition duration-500 group-hover:bg-emerald-300/25" />
-              <div className="relative flex h-12 w-12 items-center justify-center overflow-hidden rounded-2xl border border-white/10 bg-white/[0.04] shadow-[0_0_30px_rgba(96,225,193,0.16)] transition-all duration-300 group-hover:scale-105">
+              <div className="absolute inset-0 rounded-2xl bg-emerald-300/20 blur-xl transition duration-500 group-hover:bg-emerald-300/30" />
+              <div className="relative flex h-14 w-14 items-center justify-center overflow-hidden rounded-2xl border border-white/15 bg-black/75 p-1 shadow-[0_0_30px_rgba(96,225,193,0.2)] transition-all duration-300 group-hover:scale-105">
                 <Image
                   src="/logo.png"
                   alt="ALOSMusic"
-                  width={34}
-                  height={34}
-                  className="object-contain transition duration-500 group-hover:scale-105"
+                  width={48}
+                  height={48}
+                  className="h-full w-full object-contain transition duration-500 group-hover:scale-105"
                   priority
                 />
               </div>
             </div>
 
             <div className="hidden sm:block">
-              <div className="bg-gradient-to-r from-white via-emerald-100 to-teal-200 bg-clip-text text-lg font-black tracking-[0.18em] text-transparent">
+              <div className="bg-gradient-to-r from-white via-emerald-100 to-teal-200 bg-clip-text text-xl font-black tracking-[0.18em] text-transparent">
                 ALOSMUSIC
               </div>
 
