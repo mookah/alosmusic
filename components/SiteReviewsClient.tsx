@@ -2,7 +2,15 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { onAuthStateChanged, type User } from "firebase/auth";
-import { Globe2, MessageSquareHeart, Sparkles, Star } from "lucide-react";
+import {
+  Check,
+  Copy,
+  Globe2,
+  MessageSquareHeart,
+  Share2,
+  Sparkles,
+  Star,
+} from "lucide-react";
 import { auth } from "@/lib/firebase-client";
 import RateSiteModal from "./RateSiteModal";
 import {
@@ -37,6 +45,20 @@ export default function SiteReviewsClient({
   const [myReview, setMyReview] = useState<SiteReviewItem | null>(null);
   const [roleFilter, setRoleFilter] = useState<"all" | ReviewRole>("all");
   const [modalOpen, setModalOpen] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
+
+  const shareUrl = "https://www.alosmusic.com/reviews";
+  const facebookShareHref = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`;
+
+  async function copyShareLink() {
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 2500);
+    } catch {
+      // Ignore clipboard failure
+    }
+  }
 
   useEffect(() => {
     return onAuthStateChanged(auth, async (current) => {
@@ -93,6 +115,34 @@ export default function SiteReviewsClient({
               >
                 <Star size={16} className="fill-[#081b15]" />
                 {myReview ? "Update Your Rating" : "Rate ALOSMusic"}
+              </button>
+
+              <a
+                href={facebookShareHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 rounded-xl border border-sky-400/35 bg-sky-500/15 px-4 py-3 text-xs font-bold text-sky-200 transition hover:bg-sky-500/25"
+              >
+                <Share2 size={14} />
+                Share on Facebook
+              </a>
+
+              <button
+                type="button"
+                onClick={() => void copyShareLink()}
+                className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-xs font-semibold text-white/85 transition hover:bg-white/10"
+              >
+                {copiedLink ? (
+                  <>
+                    <Check size={14} className="text-[#60e1c1]" />
+                    Link Copied!
+                  </>
+                ) : (
+                  <>
+                    <Copy size={14} />
+                    Copy Share Link
+                  </>
+                )}
               </button>
 
               {myReview && (
