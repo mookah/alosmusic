@@ -3,6 +3,7 @@ import { Timestamp } from "firebase-admin/firestore";
 import { getStorage } from "firebase-admin/storage";
 import { createHash } from "node:crypto";
 import { inspectAudio } from "@/lib/audio-quality";
+import { computeAcousticSignature } from "@/lib/copyright-engine";
 import { requireModerator, services } from "@/lib/server-services";
 
 export async function GET(request: NextRequest) {
@@ -74,7 +75,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Release not found" }, { status: 404 });
     const assetsRef = db.collection("releaseAssets").doc(songId);
     const assets = (await assetsRef.get()).data();
-    let audioQuality, masterQuality, audioHash;
+    let audioQuality, masterQuality, audioHash, acousticSignature;
     if (decision === "approve") {
       if (
         !gospelReviewed ||
@@ -112,6 +113,7 @@ export async function POST(request: NextRequest) {
         new File([new Uint8Array(bytes)], "stream.mp3", { type: "audio/mpeg" }),
       );
       audioHash = createHash("sha256").update(bytes).digest("hex");
+      acousticSignature = computeAcousticSignature(bytes);
       const duplicates = await db
         .collection("songs")
         .where("audioHash", "==", audioHash)
@@ -168,7 +170,7 @@ export async function POST(request: NextRequest) {
         decision === "approve" && song.monetizationEnabled === true,
       reviewedAt: Timestamp.now(),
       reviewNote: typeof note === "string" ? note.slice(0, 2000) : "",
-      ...(audioQuality ? { audioQuality, audioHash } : {}),
+      ...(audioQuality ? { audioQuality, audioHash, acousticSignature } : {}),
       ...(masterQuality ? { premiumQualityLabel: masterQuality.label } : {}),
     });
     batch.set(

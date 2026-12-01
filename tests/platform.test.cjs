@@ -178,16 +178,17 @@ test("guest plays require elapsed listening time and atomically deduplicate conc
   const start = await api.POST(request({ action: "start", songId: "song" }));
   const cookie = start.cookies.values.alos_listener;
   assert.ok(cookie);
+  assert.equal(start.body.thresholdSeconds, 30);
   const payload = {
     action: "complete",
     songId: "song",
     sessionId: start.body.sessionId,
-    listenedSeconds: 15,
+    listenedSeconds: 30,
   };
   const early = await api.POST(request(payload, cookie));
   assert.equal(early.body.counted, false);
   db.records.get(`listeningSessions/${payload.sessionId}`).startedAt =
-    Timestamp.fromMillis(Date.now() - 16000);
+    Timestamp.fromMillis(Date.now() - 31000);
   const results = await Promise.all([
     api.POST(request(payload, cookie)),
     api.POST(request(payload, cookie)),
@@ -195,11 +196,15 @@ test("guest plays require elapsed listening time and atomically deduplicate conc
   assert.equal(results.filter((result) => result.body.counted).length, 1);
   assert.equal(db.records.get("songs/song").streams, 10);
   assert.equal(db.records.get("songs/song").plays, 10);
+  assert.equal(
+    db.records.get(`play_events/${payload.sessionId}`).songId,
+    "song",
+  );
   const second = await api.POST(
     request({ action: "start", songId: "song" }, cookie),
   );
   db.records.get(`listeningSessions/${second.body.sessionId}`).startedAt =
-    Timestamp.fromMillis(Date.now() - 16000);
+    Timestamp.fromMillis(Date.now() - 31000);
   assert.equal(
     (
       await api.POST(
@@ -510,4 +515,53 @@ test("verified fan tips credit artist ledger once with configured tip share", as
   );
   assert.equal(db.records.get("artistLedger/alos_tip_1").type, "tip");
   assert.equal(db.records.get("orders/alos_tip_1").status, "paid");
+});
+test("copyright engine blocks exact duplicates and flags similar title/artist uploads", async () => {
+  const engine = load("lib/copyright-engine.ts", {}, { process: { env: {} } });
+  const sampleBytes = Buffer.alloc(16384);
+  for (let i = 0; i < sampleBytes.length; i++) {
+    sampleBytes[i] = (i * 37) % 256;
+  }
+  const hash = crypto.createHash("sha256").update(sampleBytes).digest("hex");
+
+  const exact = await engine.runCopyrightScan({
+    songId: "new-1",
+    title: "Fresh Song",
+    artist: "New Artist",
+    bytes: sampleBytes,
+    existingSongs: [
+      { id: "old-1", title: "Original", artist: "Owner", approved: true, audioHash: hash },
+    ],
+  });
+  assert.equal(exact.verdict, "blocked");
+  assert.equal(exact.internalMatches[0].reason, "exact_hash");
+
+  const fuzzy = await engine.runCopyrightScan({
+    songId: "new-2",
+    title: "Come and take your place",
+    artist: "Kieth Wino",
+    bytes: Buffer.from("different-audio-payload".repeat(300)),
+    existingSongs: [
+      {
+        id: "old-2",
+        title: "Come take your place",
+        artist: "Kieth Wino",
+        approved: true,
+        audioHash: "other-hash",
+      },
+    ],
+  });
+  assert.equal(fuzzy.verdict, "review");
+  assert.equal(fuzzy.internalMatches[0].reason, "title_artist_duplicate");
+
+  const clean = await engine.runCopyrightScan({
+    songId: "new-3",
+    title: "Brand New Worship Anthem",
+    artist: "Lusaka Choir",
+    bytes: Buffer.from("unique-gospel-audio".repeat(400)),
+    existingSongs: [
+      { id: "old-3", title: "Different Track", artist: "Other", approved: true, audioHash: "x" },
+    ],
+  });
+  assert.equal(clean.verdict, "clear");
 });
