@@ -1,8 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { doc, onSnapshot } from "firebase/firestore";
-import { db } from "@/lib/firebase-client";
 import { playCount } from "@/lib/content-policy";
 
 type Metrics = {
@@ -14,33 +12,35 @@ type Metrics = {
 };
 
 export default function SongMetrics({ song }: { song: Metrics }) {
-  const [live, setLive] = useState<Metrics | null>(null);
+  const [countedPlays, setCountedPlays] = useState<number | null>(null);
+
   useEffect(() => {
-    setLive(null);
+    setCountedPlays(null);
     if (!song.id) return;
-    const counted = (event: Event) => {
-      const detail = (event as CustomEvent<{ songId: string; plays: number }>).detail;
+    const onCounted = (event: Event) => {
+      const detail = (
+        event as CustomEvent<{ songId: string; plays: number }>
+      ).detail;
       if (detail?.songId === song.id && Number.isFinite(detail.plays)) {
-        setLive((previous) => ({ ...previous, plays: detail.plays, streams: detail.plays }));
+        setCountedPlays(detail.plays);
       }
     };
-    window.addEventListener("alos:play-counted", counted);
-    const unsubscribe = onSnapshot(doc(db, "songs", song.id), (snapshot) => {
-      if (snapshot.exists()) setLive({ ...snapshot.data(), id: snapshot.id });
-    }, () => {});
-    return () => {
-      unsubscribe();
-      window.removeEventListener("alos:play-counted", counted);
-    };
+    window.addEventListener("alos:play-counted", onCounted);
+    return () => window.removeEventListener("alos:play-counted", onCounted);
   }, [song.id]);
-  const metrics = { ...song, ...live };
-  const monetized = metrics.adRevenueEnabled === true || metrics.premiumEnabled === true;
+
+  const basePlays = playCount(song);
+  const totalPlays =
+    countedPlays !== null ? Math.max(basePlays, countedPlays) : basePlays;
+
   return (
     <span className="song-metrics">
-      <span className="song-play-total">{playCount(metrics).toLocaleString()} plays</span>
-      <span className={`song-monetization ${monetized ? "is-monetized" : ""}`}>
-        {monetized ? "Monetized" : "Not monetized"}
+      <span className="song-play-total">
+        {totalPlays.toLocaleString()} {totalPlays === 1 ? "play" : "plays"}
       </span>
+      {song.premiumEnabled === true && (
+        <span className="song-monetization is-monetized">HQ Master</span>
+      )}
     </span>
   );
 }

@@ -2,6 +2,8 @@
 
 import React from "react";
 import BottomPlayer from "./PremiumPlayer";
+import ShareModal from "@/components/ShareModal";
+import AlosAssistant from "@/components/AlosAssistant";
 
 export default function PlayerProvider({
   children,
@@ -12,6 +14,8 @@ export default function PlayerProvider({
     <>
       {children}
       <BottomPlayer />
+      <ShareModal />
+      <AlosAssistant />
     </>
   );
 }

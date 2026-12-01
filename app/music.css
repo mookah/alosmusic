@@ -366,8 +366,8 @@
 }
 .catalog-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 22px 16px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 20px 14px;
 }
 .catalog-song {
   position: relative;
@@ -1177,7 +1177,7 @@
 }
 @media (min-width: 1400px) {
   .catalog-grid {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
   }
 }
 @media (max-width: 1100px) {

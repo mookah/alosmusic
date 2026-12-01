@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { MusicTrack } from "@/lib/music-library";
 import SongMetrics from "@/components/SongMetrics";
+import OptimizedCover from "@/components/OptimizedCover";
 
 const coverColors = new Map<string, string>();
 const defaultGlow = "96, 225, 193";
@@ -122,6 +123,7 @@ export default function CoverFlow({
           depth = Math.abs(offset),
           current = offset === 0;
         const visible = depth <= 2;
+        if (!visible) return null;
         return (
           <button
             type="button"
@@ -135,12 +137,11 @@ export default function CoverFlow({
                 "--flow-angle": `${offset === 0 ? 0 : Math.sign(offset) * -32}deg`,
                 "--cover-glow": glow?.cover === cover ? glow.color : defaultGlow,
                 zIndex: 10 - Math.min(depth, 5),
-                opacity: visible ? 1 : 0,
-                visibility: visible ? "visible" : "hidden",
+                opacity: 1,
+                visibility: "visible",
               } as CSSProperties
             }
-            tabIndex={visible ? 0 : -1}
-            aria-hidden={!visible}
+            tabIndex={0}
             aria-current={current ? "true" : undefined}
             aria-label={
               current
@@ -156,14 +157,14 @@ export default function CoverFlow({
               else onSelect(songIndex);
             }}
           >
-            <img
-              draggable={false}
-              src={song.coverURL || "/default-cover.jpg"}
+            <OptimizedCover
+              src={song.coverURL}
               alt={`${song.title} cover art`}
-              onError={(event) => {
-                if (!event.currentTarget.src.endsWith("/default-cover.jpg"))
-                  event.currentTarget.src = "/default-cover.jpg";
-              }}
+              width={320}
+              height={320}
+              sizes="(max-width: 640px) 220px, 280px"
+              priority={current || depth === 1}
+              draggable={false}
             />
             <span className="flow-caption">
               <span className="flow-order">

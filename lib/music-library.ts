@@ -60,13 +60,9 @@ export function playMusic(song: MusicTrack, songs: MusicTrack[] = [song]) {
 
 export async function shareMusic(song: MusicTrack) {
   const url = `${window.location.origin}/song/${encodeURIComponent(song.id)}`;
-  if (navigator.share) {
-    await navigator.share({
-      title: `${song.title} by ${song.artist}`,
-      text: `Listen to ${song.title} by ${song.artist} on ALOSMUSIC`,
-      url,
-    });
-    return "Shared";
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent("alos:share", { detail: song }));
+    return "Share menu opened";
   }
   await navigator.clipboard.writeText(url);
   return "Song link copied";

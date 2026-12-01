@@ -10,6 +10,7 @@ import {
   ListMusic,
   ListPlus,
   Loader2,
+  MoreHorizontal,
   Music2,
   Play,
   Share2,
@@ -19,6 +20,7 @@ import {
 } from "lucide-react";
 import SiteShell from "@/components/Site/SiteShell";
 import SongCommerce from "@/components/SongCommerce";
+import OptimizedCover from "@/components/OptimizedCover";
 import { db } from "@/lib/firebase";
 import { playCount, publishable } from "@/lib/content-policy";
 import {
@@ -297,10 +299,12 @@ export default function ChartsPage() {
                     aria-label={`Play ${song.title} by ${song.artist}`}
                     onClick={() => play(song)}
                   >
-                    <img
-                      src={song.coverURL || "/default-cover.jpg"}
-                      alt=""
-                      loading="lazy"
+                    <OptimizedCover
+                      src={song.coverURL}
+                      alt={song.title}
+                      width={96}
+                      height={96}
+                      sizes="64px"
                     />
                     <span className="art-play">
                       <Play size={20} fill="currentColor" />
@@ -336,14 +340,27 @@ export default function ChartsPage() {
                       <Heart size={17} fill={isSaved ? "currentColor" : "none"} />
                     </button>
                     <SongCommerce song={song} />
+                    <button
+                      type="button"
+                      className="music-icon"
+                      aria-label={`Share ${song.title}`}
+                      title={`Share ${song.title}`}
+                      onClick={() => share(song)}
+                    >
+                      <Share2 size={16} />
+                    </button>
                     <details className="song-menu">
                       <summary
                         title={`More options for ${song.title}`}
                         aria-label={`More options for ${song.title}`}
                       >
-                        <span aria-hidden="true">...</span>
+                        <MoreHorizontal size={18} aria-hidden="true" />
                       </summary>
                       <div>
+                        <button type="button" onClick={() => play(song)}>
+                          <Play size={15} />
+                          Play now
+                        </button>
                         <Link href={`/song/${encodeURIComponent(song.id)}`}>
                           View song &amp; lyrics
                         </Link>

@@ -17,6 +17,7 @@ const DRAWER_LINKS = [
   { href: "/trending", label: "Trending" },
   { href: "/playlists", label: "Playlists" },
   { href: "/upload", label: "Upload Release" },
+  { href: "/monetize", label: "Monetize Guide" },
   { href: "/dashboard", label: "Artist Studio & Earnings" },
   { href: "/profile", label: "My Profile" },
 ];
@@ -164,14 +165,24 @@ export default function MobileHeader({ onAuth }: { onAuth: () => void }) {
               })}
 
               {isModerator && (
-                <Link
-                  href="/moderation"
-                  onClick={() => setMenuOpen(false)}
-                  className="flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-sm font-medium text-emerald-300 hover:bg-white/5"
-                >
-                  <ShieldCheck size={16} />
-                  Moderation Queue
-                </Link>
+                <>
+                  <Link
+                    href="/admin"
+                    onClick={() => setMenuOpen(false)}
+                    className="flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-sm font-medium text-[#60e1c1] hover:bg-white/5"
+                  >
+                    <ShieldCheck size={16} />
+                    Admin Analytics
+                  </Link>
+                  <Link
+                    href="/moderation"
+                    onClick={() => setMenuOpen(false)}
+                    className="flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-sm font-medium text-emerald-300 hover:bg-white/5"
+                  >
+                    <ShieldCheck size={16} />
+                    Moderation Queue
+                  </Link>
+                </>
               )}
 
               <div className="mt-4 border-t border-white/10 pt-4 text-xs text-white/50">

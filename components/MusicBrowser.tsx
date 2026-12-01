@@ -30,6 +30,7 @@ import {
   X,
 } from "lucide-react";
 import SiteShell from "@/components/Site/SiteShell";
+import OptimizedCover from "@/components/OptimizedCover";
 import { auth, db } from "@/lib/firebase";
 import {
   normalizeTrack,
@@ -71,15 +72,13 @@ function Cover({
   className?: string;
 }) {
   return (
-    <img
+    <OptimizedCover
       className={className}
-      src={song.coverURL || "/default-cover.jpg"}
+      src={song.coverURL}
       alt={`${song.title} cover`}
-      loading="lazy"
-      onError={(event) => {
-        if (!event.currentTarget.src.endsWith("/default-cover.jpg"))
-          event.currentTarget.src = "/default-cover.jpg";
-      }}
+      width={280}
+      height={280}
+      sizes="(max-width: 640px) 170px, 220px"
     />
   );
 }

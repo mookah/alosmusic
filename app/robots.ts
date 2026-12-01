@@ -14,6 +14,7 @@ export default function robots(): MetadataRoute.Robots {
           "/artists",
           "/trending",
           "/playlists",
+          "/monetize",
           "/song/",
           "/artist/",
           "/privacy",
@@ -22,6 +23,7 @@ export default function robots(): MetadataRoute.Robots {
         ],
         disallow: [
           "/api/",
+          "/admin",
           "/moderation",
           "/dashboard",
           "/purchase",

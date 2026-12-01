@@ -1,11 +1,24 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Play, Pause, Save, Pencil, Trash2 } from "lucide-react";
+import {
+  CheckCircle2,
+  Disc3,
+  MessageSquareHeart,
+  Pause,
+  Pencil,
+  Play,
+  Save,
+  Sparkles,
+  Trash2,
+  UploadCloud,
+  Wallet,
+} from "lucide-react";
 import { normalizeTrack, playMusic } from "@/lib/music-library";
-import { playCount } from "@/lib/content-policy";
+import { playCount, publishable } from "@/lib/content-policy";
 import SongMetrics from "@/components/SongMetrics";
+import OptimizedCover from "@/components/OptimizedCover";
 import { onAuthStateChanged, User } from "firebase/auth";
 import {
   collection,
@@ -23,12 +36,12 @@ import { auth, db, storage } from "@/lib/firebase";
 import {
   checkIsAdmin,
   deleteSong,
-  setSongApproval,
   updateSongDetails,
 } from "@/lib/songActions";
 
 type ArtistProfile = {
   displayName?: string;
+  stageName?: string;
   bio?: string;
   photoURL?: string;
   coverURL?: string;
@@ -48,6 +61,7 @@ type Song = {
   plays?: number;
   streams?: number;
   approved?: boolean;
+  status?: string;
   adRevenueEnabled?: boolean;
   premiumEnabled?: boolean;
 };
@@ -57,7 +71,6 @@ export default function ProfilePage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
-
   const [isAdmin, setIsAdmin] = useState(false);
 
   const [displayName, setDisplayName] = useState("");
@@ -93,15 +106,18 @@ export default function ProfilePage() {
       }
 
       try {
-        const adminStatus = await checkIsAdmin(currentUser.uid);
-        setIsAdmin(adminStatus);
+        const token = await currentUser.getIdTokenResult().catch(() => null);
+        const claimAdmin =
+          token?.claims.admin === true || token?.claims.moderator === true;
+        const dbAdmin = await checkIsAdmin(currentUser.uid).catch(() => false);
+        setIsAdmin(claimAdmin || dbAdmin);
 
         const artistRef = doc(db, "artists", currentUser.uid);
-        const artistSnap = await getDoc(artistRef);
+        const artistSnap = await getDoc(artistRef).catch(() => null);
 
-        if (artistSnap.exists()) {
+        if (artistSnap?.exists()) {
           const data = artistSnap.data() as ArtistProfile;
-          setDisplayName(data.displayName || "");
+          setDisplayName(data.displayName || data.stageName || "");
           setBio(data.bio || "");
           setMinistry(data.ministry || "");
           setLocation(data.location || "");
@@ -118,7 +134,7 @@ export default function ProfilePage() {
 
         const songsQ = query(
           collection(db, "songs"),
-          where("uid", "==", currentUser.uid)
+          where("uid", "==", currentUser.uid),
         );
 
         unsubscribeSongs = onSnapshot(
@@ -142,6 +158,7 @@ export default function ProfilePage() {
                 plays: Number(data.plays || 0),
                 streams: Number(data.streams || 0),
                 approved: data.approved ?? false,
+                status: typeof data.status === "string" ? data.status : undefined,
                 adRevenueEnabled: Boolean(data.adRevenueEnabled),
                 premiumEnabled: Boolean(data.premiumEnabled),
               };
@@ -152,11 +169,13 @@ export default function ProfilePage() {
           (error) => {
             console.error("Songs listener failed:", error);
             setMessage("Failed to load songs.");
-          }
+          },
         );
       } catch (error: unknown) {
         console.error("Failed to load profile:", error);
-        setMessage(error instanceof Error ? error.message : "Failed to load profile.");
+        setMessage(
+          error instanceof Error ? error.message : "Failed to load profile.",
+        );
       } finally {
         setLoading(false);
       }
@@ -189,6 +208,48 @@ export default function ProfilePage() {
     };
   }, []);
 
+  const totalPlays = useMemo(
+    () => songs.reduce((sum, s) => sum + playCount(s), 0),
+    [songs],
+  );
+  const liveCount = useMemo(
+    () => songs.filter((s) => publishable(s)).length,
+    [songs],
+  );
+
+  const onboardingSteps = useMemo(
+    () => [
+      {
+        label: "Set your stage name & bio",
+        done: Boolean(displayName.trim() && bio.trim()),
+        tip: "Tell listeners your story and ministry.",
+      },
+      {
+        label: "Add an artist studio photo",
+        done: Boolean(photoURL && photoURL !== "/default-cover.jpg"),
+        tip: "Profiles with photos get more plays & shares.",
+      },
+      {
+        label: "Upload your first gospel song",
+        done: songs.length > 0,
+        tip: "Drop your MP3 + square cover in Release Studio.",
+        href: "/upload",
+      },
+      {
+        label: "Learn how to monetize",
+        done: songs.some((s) => s.adRevenueEnabled || s.premiumEnabled),
+        tip: "Earn 80% on lossless sales & sponsorships.",
+        href: "/monetize",
+      },
+    ],
+    [bio, displayName, photoURL, songs],
+  );
+
+  const completionPct = Math.round(
+    (onboardingSteps.filter((s) => s.done).length / onboardingSteps.length) *
+      100,
+  );
+
   async function handleSaveProfile(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!user) return;
@@ -203,7 +264,7 @@ export default function ProfilePage() {
       if (photoFile) {
         const photoRef = ref(
           storage,
-          `artists/${user.uid}/profile_${Date.now()}_${photoFile.name}`
+          `artists/${user.uid}/profile_${Date.now()}_${photoFile.name}`,
         );
         await uploadBytes(photoRef, photoFile);
         nextPhotoURL = await getDownloadURL(photoRef);
@@ -212,7 +273,7 @@ export default function ProfilePage() {
       if (coverFile) {
         const coverRef = ref(
           storage,
-          `artists/${user.uid}/cover_${Date.now()}_${coverFile.name}`
+          `artists/${user.uid}/cover_${Date.now()}_${coverFile.name}`,
         );
         await uploadBytes(coverRef, coverFile);
         nextCoverURL = await getDownloadURL(coverRef);
@@ -222,6 +283,7 @@ export default function ProfilePage() {
         doc(db, "artists", user.uid),
         {
           displayName: displayName.trim(),
+          stageName: displayName.trim(),
           bio: bio.trim(),
           ministry: ministry.trim(),
           location: location.trim(),
@@ -231,7 +293,7 @@ export default function ProfilePage() {
           updatedAt: serverTimestamp(),
           createdAt: serverTimestamp(),
         },
-        { merge: true }
+        { merge: true },
       );
 
       setPhotoURL(nextPhotoURL);
@@ -241,7 +303,9 @@ export default function ProfilePage() {
       setMessage("Profile updated successfully.");
     } catch (error: unknown) {
       console.error("Failed to save profile:", error);
-      setMessage(error instanceof Error ? error.message : "Failed to save profile.");
+      setMessage(
+        error instanceof Error ? error.message : "Failed to save profile.",
+      );
     } finally {
       setSaving(false);
     }
@@ -293,22 +357,12 @@ export default function ProfilePage() {
     }
   }
 
-  async function handleToggleApproval(song: Song) {
-    try {
-      setSongActionLoading(song.id);
-      await setSongApproval(song.id, !song.approved);
-    } catch (error) {
-      console.error(error);
-      alert("Failed to update approval status.");
-    } finally {
-      setSongActionLoading(null);
-    }
-  }
-
   if (loading) {
     return (
       <SiteShell title="Profile" showTitle={false}>
-        <div className="p-6 text-white">Loading profile...</div>
+        <div className="rounded-3xl border border-white/10 bg-white/[0.03] p-8 text-white/70">
+          Loading your musical profile...
+        </div>
       </SiteShell>
     );
   }
@@ -316,22 +370,51 @@ export default function ProfilePage() {
   if (!user) {
     return (
       <SiteShell title="Profile" showTitle={false}>
-        <div className="library-empty"><h1>Profile</h1><p>Sign in to manage your artist profile.</p><Link href="/auth" className="music-primary">Log in</Link></div>
+        <div className="library-empty">
+          <Disc3 size={38} className="text-[#60e1c1]" />
+          <h1>Your Musical Profile</h1>
+          <p>Sign in to customize your artist page, upload songs, and track plays.</p>
+          <Link href="/auth" className="music-primary">
+            Sign in / Join Free
+          </Link>
+        </div>
       </SiteShell>
     );
   }
 
   return (
     <SiteShell title="Profile" showTitle={false}>
-      <div className="music-browser profile-workspace mx-auto w-full max-w-6xl space-y-6">
-        <div className="profile-banner">
-          <div
-            className="h-52 w-full bg-cover bg-center"
-            style={{ backgroundImage: `url(${coverURL || "/default-cover.jpg"})` }}
-          />
+      <div className="profile-workspace mx-auto w-full max-w-6xl space-y-7 pb-20">
+        {/* MUSICAL PROFILE BANNER */}
+        <section className="overflow-hidden rounded-[30px] border border-white/10 bg-white/[0.03]">
+          <div className="relative h-48 w-full md:h-56">
+            <img
+              src={coverURL || "/default-cover.jpg"}
+              alt="Artist banner"
+              className="h-full w-full object-cover"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#140b14] via-[#140b14]/50 to-transparent" />
+            <div className="absolute right-5 top-5 flex flex-wrap gap-2">
+              <Link
+                href={`/artist/${encodeURIComponent(user.uid)}`}
+                className="rounded-full border border-white/20 bg-black/50 px-3.5 py-1.5 text-xs font-semibold text-white backdrop-blur transition hover:bg-black/75"
+              >
+                View Public Artist Page
+              </Link>
+              {isAdmin && (
+                <Link
+                  href="/admin"
+                  className="rounded-full bg-[#60e1c1] px-3.5 py-1.5 text-xs font-bold text-[#081b15]"
+                >
+                  Admin Analytics
+                </Link>
+              )}
+            </div>
+          </div>
+
           <div className="relative px-6 pb-6">
-            <div className="-mt-16 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-              <div className="flex items-end gap-4">
+            <div className="-mt-14 flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
                 <img
                   src={photoURL || "/default-cover.jpg"}
                   alt="Profile"
@@ -339,87 +422,211 @@ export default function ProfilePage() {
                     if (!event.currentTarget.src.endsWith("/default-cover.jpg"))
                       event.currentTarget.src = "/default-cover.jpg";
                   }}
-                  className="h-28 w-28 rounded-full border-4 border-black object-cover"
+                  className="h-28 w-28 rounded-3xl border-4 border-[#140b14] bg-[#241422] object-cover shadow-2xl"
                 />
-                <div className="pb-2">
-                  <h1 className="text-3xl font-bold text-white">
-                    {displayName || "My Profile"}
-                  </h1>
-                  <p className="text-sm text-white/60">{user.email}</p>
-                  {isAdmin && (
-                    <div className="mt-2 inline-block rounded-full border border-red-500/30 bg-red-500/10 px-3 py-1 text-xs font-semibold text-red-300">
-                      Admin
-                    </div>
-                  )}
+                <div className="pb-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h1 className="text-2xl font-extrabold text-white md:text-3xl">
+                      {displayName || "New Gospel Artist"}
+                    </h1>
+                    {isAdmin && (
+                      <span className="rounded-full border border-emerald-300/30 bg-emerald-300/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-widest text-emerald-200">
+                        Admin
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-1 text-xs text-white/55">
+                    {ministry ? `${ministry} • ` : ""}
+                    {location ? `${location} • ` : ""}
+                    {user.email}
+                  </p>
                 </div>
               </div>
 
-              <div className="profile-count">
-                {songs.length} song{songs.length === 1 ? "" : "s"} uploaded
+              <div className="grid grid-cols-3 gap-2.5">
+                <div className="rounded-2xl border border-white/10 bg-black/30 px-4 py-3 text-center">
+                  <div className="text-[10px] font-bold uppercase tracking-widest text-white/45">
+                    Plays
+                  </div>
+                  <div className="mt-1 text-xl font-extrabold tabular-nums text-[#60e1c1]">
+                    {totalPlays.toLocaleString()}
+                  </div>
+                </div>
+                <div className="rounded-2xl border border-white/10 bg-black/30 px-4 py-3 text-center">
+                  <div className="text-[10px] font-bold uppercase tracking-widest text-white/45">
+                    Live
+                  </div>
+                  <div className="mt-1 text-xl font-extrabold tabular-nums text-white">
+                    {liveCount}
+                  </div>
+                </div>
+                <div className="rounded-2xl border border-white/10 bg-black/30 px-4 py-3 text-center">
+                  <div className="text-[10px] font-bold uppercase tracking-widest text-white/45">
+                    Profile
+                  </div>
+                  <div className="mt-1 text-xl font-extrabold tabular-nums text-white">
+                    {completionPct}%
+                  </div>
+                </div>
               </div>
             </div>
           </div>
-        </div>
+        </section>
 
-        <div className="grid gap-6 lg:grid-cols-[1fr_1.2fr]">
-          <div className="profile-section">
-            <h2 className="mb-4 text-xl font-semibold text-white">Edit Profile</h2>
+        {/* INTELLIGENT ARTIST ONBOARDING COACH */}
+        <section className="rounded-[26px] border border-[#60e1c1]/20 bg-gradient-to-r from-[#60e1c1]/10 via-purple-500/10 to-transparent p-5 md:p-6">
+          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+            <div>
+              <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-[#60e1c1]">
+                <Sparkles size={14} />
+                Smart Studio Guide ({completionPct}% Complete)
+              </div>
+              <h2 className="mt-1 text-lg font-bold text-white">
+                {completionPct === 100
+                  ? "Your artist studio is fully ready to grow!"
+                  : "Complete these steps to launch and earn on ALOSMusic"}
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={() =>
+                window.dispatchEvent(
+                  new CustomEvent("alos:assistant-open", {
+                    detail: {
+                      prompt:
+                        "Guide me step-by-step as a new artist on ALOSMusic to set up my profile, upload my first song, and start earning.",
+                    },
+                  }),
+                )
+              }
+              className="inline-flex shrink-0 items-center gap-2 rounded-full bg-[#60e1c1] px-4 py-2.5 text-xs font-extrabold text-[#081b15] transition hover:bg-[#80f0d5]"
+            >
+              <MessageSquareHeart size={15} />
+              Ask ALOS AI Coach
+            </button>
+          </div>
+
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {onboardingSteps.map((step) => (
+              <div
+                key={step.label}
+                className={`rounded-2xl border p-3.5 ${
+                  step.done
+                    ? "border-[#60e1c1]/25 bg-[#60e1c1]/10"
+                    : "border-white/10 bg-black/30"
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-white">
+                    {step.label}
+                  </span>
+                  <CheckCircle2
+                    size={16}
+                    className={step.done ? "text-[#60e1c1]" : "text-white/25"}
+                  />
+                </div>
+                <p className="mt-1 text-[11px] leading-5 text-white/55">
+                  {step.tip}
+                </p>
+                {step.href && !step.done && (
+                  <Link
+                    href={step.href}
+                    className="mt-2 inline-block text-[11px] font-bold text-[#60e1c1] hover:underline"
+                  >
+                    Start now &rarr;
+                  </Link>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <div className="grid gap-6 lg:grid-cols-[0.95fr_1.25fr]">
+          {/* EDIT PROFILE CARD */}
+          <section className="rounded-[26px] border border-white/10 bg-white/[0.03] p-6">
+            <h2 className="mb-4 text-lg font-bold text-white">
+              Artist Identity
+            </h2>
 
             <form onSubmit={handleSaveProfile} className="space-y-4">
-              <input
-                type="text"
-                placeholder="Display name"
-                value={displayName}
-                onChange={(e) => setDisplayName(e.target.value)}
-                className="w-full rounded-md border border-white/10 bg-black/50 px-4 py-3 text-white outline-none"
-              />
-
-              <textarea
-                placeholder="Bio"
-                value={bio}
-                onChange={(e) => setBio(e.target.value)}
-                rows={4}
-                className="w-full rounded-md border border-white/10 bg-black/50 px-4 py-3 text-white outline-none"
-              />
-
-              <input
-                type="text"
-                placeholder="Ministry / Church"
-                value={ministry}
-                onChange={(e) => setMinistry(e.target.value)}
-                className="w-full rounded-md border border-white/10 bg-black/50 px-4 py-3 text-white outline-none"
-              />
-
-              <input
-                type="text"
-                placeholder="Location"
-                value={location}
-                onChange={(e) => setLocation(e.target.value)}
-                className="w-full rounded-md border border-white/10 bg-black/50 px-4 py-3 text-white outline-none"
-              />
-
-              <div>
-                <label className="mb-2 block text-sm text-white/70">Profile photo</label>
+              <label className="block space-y-1">
+                <span className="text-xs font-semibold text-white/60">
+                  Stage / Artist Name
+                </span>
                 <input
-                  type="file"
-                  accept="image/*"
-                  onChange={(e) => setPhotoFile(e.target.files?.[0] || null)}
-                  className="block w-full text-white"
+                  type="text"
+                  placeholder="Display name"
+                  value={displayName}
+                  onChange={(e) => setDisplayName(e.target.value)}
+                  className="w-full rounded-xl border border-white/15 bg-black/45 px-4 py-3 text-sm text-white outline-none focus:border-[#60e1c1]"
                 />
+              </label>
+
+              <label className="block space-y-1">
+                <span className="text-xs font-semibold text-white/60">
+                  Artist Bio &amp; Testimony
+                </span>
+                <textarea
+                  placeholder="Share your musical calling and story..."
+                  value={bio}
+                  onChange={(e) => setBio(e.target.value)}
+                  rows={4}
+                  className="w-full rounded-xl border border-white/15 bg-black/45 px-4 py-3 text-sm text-white outline-none focus:border-[#60e1c1]"
+                />
+              </label>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="block space-y-1">
+                  <span className="text-xs font-semibold text-white/60">
+                    Ministry / Church
+                  </span>
+                  <input
+                    type="text"
+                    placeholder="Ministry or choir"
+                    value={ministry}
+                    onChange={(e) => setMinistry(e.target.value)}
+                    className="w-full rounded-xl border border-white/15 bg-black/45 px-4 py-3 text-sm text-white outline-none focus:border-[#60e1c1]"
+                  />
+                </label>
+
+                <label className="block space-y-1">
+                  <span className="text-xs font-semibold text-white/60">
+                    City / Country
+                  </span>
+                  <input
+                    type="text"
+                    placeholder="e.g., Lusaka, Zambia"
+                    value={location}
+                    onChange={(e) => setLocation(e.target.value)}
+                    className="w-full rounded-xl border border-white/15 bg-black/45 px-4 py-3 text-sm text-white outline-none focus:border-[#60e1c1]"
+                  />
+                </label>
               </div>
 
-              <div>
-                <label className="mb-2 block text-sm text-white/70">Cover photo</label>
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={(e) => setCoverFile(e.target.files?.[0] || null)}
-                  className="block w-full text-white"
-                />
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="rounded-xl border border-white/10 bg-black/30 p-3 text-xs text-white/70">
+                  <span className="font-semibold">Profile photo</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) => setPhotoFile(e.target.files?.[0] || null)}
+                    className="mt-2 block w-full text-xs text-white"
+                  />
+                </label>
+
+                <label className="rounded-xl border border-white/10 bg-black/30 p-3 text-xs text-white/70">
+                  <span className="font-semibold">Banner cover</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) => setCoverFile(e.target.files?.[0] || null)}
+                    className="mt-2 block w-full text-xs text-white"
+                  />
+                </label>
               </div>
 
               {message && (
-                <div className="rounded-md border border-white/10 bg-white/5 px-4 py-3 text-sm text-white/80">
+                <div className="rounded-xl border border-[#60e1c1]/25 bg-[#60e1c1]/10 px-4 py-3 text-xs font-medium text-emerald-100">
                   {message}
                 </div>
               )}
@@ -427,36 +634,81 @@ export default function ProfilePage() {
               <button
                 type="submit"
                 disabled={saving}
-                className="music-primary"
+                className="inline-flex items-center gap-2 rounded-full bg-[#60e1c1] px-6 py-3 text-xs font-extrabold text-[#081b15] transition hover:bg-[#80f0d5] disabled:opacity-50"
               >
-                <Save size={16} /> {saving ? "Saving..." : "Save profile"}
+                <Save size={15} /> {saving ? "Saving..." : "Save Profile"}
               </button>
             </form>
-          </div>
+          </section>
 
-          <div className="profile-section">
-            <h2 className="mb-4 text-xl font-semibold text-white">My Songs</h2>
+          {/* MY SONGS */}
+          <section className="rounded-[26px] border border-white/10 bg-white/[0.03] p-6">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-bold text-white">My Releases</h2>
+                <p className="text-xs text-white/50">
+                  Synced play counts &amp; instant playback controls.
+                </p>
+              </div>
+              <div className="flex gap-2">
+                <Link
+                  href="/dashboard"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3.5 py-2 text-xs font-semibold text-white hover:bg-white/10"
+                >
+                  <Wallet size={14} />
+                  Earnings
+                </Link>
+                <Link
+                  href="/upload"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[#60e1c1] px-3.5 py-2 text-xs font-bold text-[#081b15] hover:bg-[#80f0d5]"
+                >
+                  <UploadCloud size={14} />
+                  Upload
+                </Link>
+              </div>
+            </div>
 
             {songs.length === 0 ? (
-              <div className="rounded-md border border-white/10 bg-black/30 p-4 text-white/60">
-                You have not uploaded any songs yet.
+              <div className="rounded-2xl border border-dashed border-white/15 bg-black/25 p-8 text-center">
+                <Disc3 size={30} className="mx-auto text-white/30" />
+                <p className="mt-3 text-sm font-semibold text-white">
+                  No songs uploaded yet
+                </p>
+                <p className="mt-1 text-xs text-white/50">
+                  Drop your first gospel track to start building your audience.
+                </p>
+                <Link
+                  href="/upload"
+                  className="mt-4 inline-flex items-center gap-2 rounded-full bg-[#60e1c1] px-5 py-2.5 text-xs font-bold text-[#081b15]"
+                >
+                  <UploadCloud size={14} />
+                  Upload First Track
+                </Link>
               </div>
             ) : (
               <div className="space-y-3">
                 {songs.map((song) => {
                   const isEditing = editingSongId === song.id;
                   const isBusy = songActionLoading === song.id;
+                  const isActive = activeSongId === song.id;
 
                   return (
                     <div
                       key={song.id}
-                      className="profile-release"
+                      className={`rounded-2xl border p-3.5 transition ${
+                        isActive
+                          ? "border-[#60e1c1]/40 bg-[#60e1c1]/8"
+                          : "border-white/10 bg-black/25 hover:bg-white/[0.04]"
+                      }`}
                     >
-                      <div className="flex flex-col gap-4 xl:flex-row xl:items-center">
-                        <img
-                          src={song.coverURL || "/default-cover.jpg"}
+                      <div className="flex items-center gap-3.5">
+                        <OptimizedCover
+                          src={song.coverURL}
                           alt={song.title || "Song cover"}
-                          className="h-16 w-16 rounded-md object-cover"
+                          width={64}
+                          height={64}
+                          sizes="64px"
+                          className="h-14 w-14 shrink-0 rounded-xl object-cover"
                         />
 
                         <div className="min-w-0 flex-1">
@@ -467,146 +719,139 @@ export default function ProfilePage() {
                                 value={editTitle}
                                 onChange={(e) => setEditTitle(e.target.value)}
                                 placeholder="Song title"
-                                className="w-full rounded-md border border-white/10 bg-black/50 px-3 py-2 text-sm text-white outline-none"
+                                className="w-full rounded-lg border border-white/15 bg-black/50 px-3 py-1.5 text-xs text-white outline-none"
                               />
                               <input
                                 type="text"
                                 value={editArtist}
                                 onChange={(e) => setEditArtist(e.target.value)}
                                 placeholder="Artist"
-                                className="w-full rounded-md border border-white/10 bg-black/50 px-3 py-2 text-sm text-white outline-none"
+                                className="w-full rounded-lg border border-white/15 bg-black/50 px-3 py-1.5 text-xs text-white outline-none"
                               />
                               <input
                                 type="text"
                                 value={editGenre}
                                 onChange={(e) => setEditGenre(e.target.value)}
                                 placeholder="Genre"
-                                className="w-full rounded-md border border-white/10 bg-black/50 px-3 py-2 text-sm text-white outline-none"
+                                className="w-full rounded-lg border border-white/15 bg-black/50 px-3 py-1.5 text-xs text-white outline-none"
                               />
                             </div>
                           ) : (
                             <>
-                              <div className="truncate font-medium text-white">
+                              <div className="flex items-center gap-2">
                                 <Link
                                   href={`/song/${encodeURIComponent(song.id)}`}
-                                  className="hover:text-[#60e1c1] hover:underline"
+                                  className="truncate text-sm font-bold text-white hover:text-[#60e1c1]"
                                 >
                                   {song.title || "Untitled"}
                                 </Link>
-                              </div>
-                              <div className="truncate text-sm text-white/60">
-                                {song.artist || "Unknown Artist"} &bull; {song.genre || "Gospel"}
-                              </div>
-                              <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-white/55">
-                                <SongMetrics song={song} />
-                                <span className="text-white/30">&bull;</span>
-                                <span>
-                                  {playCount(song).toLocaleString()} total plays &bull;{" "}
-                                  {song.approved ? "Approved" : "Pending"}
+                                <span
+                                  className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                    publishable(song)
+                                      ? "bg-emerald-400/15 text-emerald-200"
+                                      : "bg-amber-400/15 text-amber-200"
+                                  }`}
+                                >
+                                  {publishable(song) ? "Live" : "Pending"}
                                 </span>
+                              </div>
+                              <div className="truncate text-xs text-white/55">
+                                {song.artist} &bull; {song.genre || "Gospel"}
+                              </div>
+                              <div className="mt-1">
+                                <SongMetrics song={song} />
                               </div>
                             </>
                           )}
                         </div>
 
-                        <button
-                          type="button"
-                          className={`music-icon ${activeSongId === song.id ? "is-active" : ""}`}
-                          title={
-                            activeSongId === song.id && isPlaying
-                              ? "Pause song"
-                              : "Play song"
-                          }
-                          aria-label={
-                            activeSongId === song.id && isPlaying
-                              ? `Pause ${song.title}`
-                              : `Play ${song.title}`
-                          }
-                          disabled={!song.audioURL}
-                          onClick={() => {
-                            if (activeSongId === song.id) {
-                              window.dispatchEvent(
-                                new CustomEvent("alos:player-control", {
-                                  detail: { action: "toggle" },
-                                }),
-                              );
-                            } else {
-                              playMusic(song, songs);
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          <button
+                            type="button"
+                            className={`flex h-10 w-10 items-center justify-center rounded-full transition ${
+                              isActive && isPlaying
+                                ? "bg-[#60e1c1] text-[#081b15]"
+                                : "border border-white/15 bg-white/5 text-white hover:bg-[#60e1c1] hover:text-[#081b15]"
+                            }`}
+                            title={isActive && isPlaying ? "Pause" : "Play"}
+                            aria-label={
+                              isActive && isPlaying
+                                ? `Pause ${song.title}`
+                                : `Play ${song.title}`
                             }
-                          }}
-                        >
-                          {activeSongId === song.id && isPlaying ? (
-                            <Pause size={19} fill="currentColor" />
-                          ) : (
-                            <Play size={19} fill="currentColor" />
-                          )}
-                        </button>
-                      </div>
+                            disabled={!song.audioURL}
+                            onClick={() => {
+                              if (isActive) {
+                                window.dispatchEvent(
+                                  new CustomEvent("alos:player-control", {
+                                    detail: { action: "toggle" },
+                                  }),
+                                );
+                              } else {
+                                playMusic(song, songs);
+                              }
+                            }}
+                          >
+                            {isActive && isPlaying ? (
+                              <Pause size={16} fill="currentColor" />
+                            ) : (
+                              <Play size={16} fill="currentColor" />
+                            )}
+                          </button>
 
-                      <div className="mt-3 flex flex-wrap gap-2">
-                        {isEditing ? (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => handleSaveSong(song.id)}
-                              disabled={isBusy}
-                              className="rounded-md bg-blue-600 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-500 disabled:opacity-60"
-                            >
-                              {isBusy ? "Saving..." : "Save Song"}
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={cancelEditSong}
-                              disabled={isBusy}
-                              className="rounded-md border border-white/10 bg-white/5 px-3 py-2 text-xs font-semibold text-white hover:bg-white/10 disabled:opacity-60"
-                            >
-                              Cancel
-                            </button>
-                          </>
-                        ) : (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => startEditSong(song)}
-                              disabled={isBusy}
-                              className="music-icon" title="Edit song" aria-label="Edit song"
-                            >
-                              <Pencil size={16} />
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteSong(song)}
-                              disabled={isBusy}
-                              className="music-icon text-red-300" title="Delete song" aria-label="Delete song"
-                            >
-                              <Trash2 size={16} />
-                            </button>
-
-                            {isAdmin && (
-                              <Link
-                                href="/moderation"
-                                className="rounded-md bg-amber-600 px-3 py-2 text-xs font-semibold text-white hover:bg-amber-500 disabled:opacity-60"
+                          {!isEditing && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => startEditSong(song)}
+                                disabled={isBusy}
+                                className="music-icon"
+                                title="Edit song"
+                                aria-label="Edit song"
                               >
-                                Gospel & rights review
-                              </Link>
-                            )}
-
-                            {isAdmin && (
-                              <div className="rounded-md border border-red-500/20 bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-300">
-                                Admin can remove copyright or unwanted uploads
-                              </div>
-                            )}
-                          </>
-                        )}
+                                <Pencil size={15} />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => void handleDeleteSong(song)}
+                                disabled={isBusy}
+                                className="music-icon text-red-300"
+                                title="Delete song"
+                                aria-label="Delete song"
+                              >
+                                <Trash2 size={15} />
+                              </button>
+                            </>
+                          )}
+                        </div>
                       </div>
+
+                      {isEditing && (
+                        <div className="mt-3 flex gap-2">
+                          <button
+                            type="button"
+                            onClick={() => void handleSaveSong(song.id)}
+                            disabled={isBusy}
+                            className="rounded-lg bg-[#60e1c1] px-3.5 py-1.5 text-xs font-bold text-[#081b15]"
+                          >
+                            {isBusy ? "Saving..." : "Save changes"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={cancelEditSong}
+                            disabled={isBusy}
+                            className="rounded-lg border border-white/15 bg-white/5 px-3.5 py-1.5 text-xs font-semibold text-white"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      )}
                     </div>
                   );
                 })}
               </div>
             )}
-          </div>
+          </section>
         </div>
       </div>
     </SiteShell>

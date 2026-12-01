@@ -16,6 +16,11 @@ import {
 } from "@/lib/seo";
 
 const siteUrl = getSiteUrl();
+const googleAdsId = /^AW-[A-Za-z0-9-]+$/.test(
+  process.env.NEXT_PUBLIC_GOOGLE_ADS_ID || "",
+)
+  ? process.env.NEXT_PUBLIC_GOOGLE_ADS_ID
+  : "";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
@@ -88,6 +93,16 @@ export default function RootLayout({
   return (
     <html lang="en">
       <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link
+          rel="preconnect"
+          href="https://fonts.gstatic.com"
+          crossOrigin="anonymous"
+        />
+        <link
+          rel="stylesheet"
+          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+        />
         <link rel="apple-touch-icon" href="/icon-192.png" />
         {adsensePublisherId && (
           <meta name="google-adsense-account" content={adsensePublisherId} />
@@ -97,7 +112,7 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }}
         />
       </head>
-      <body className="bg-black text-white">
+      <body className="bg-black font-sans text-white antialiased">
         {adsensePublisherId && (
           <Script
             id="google-adsense"
@@ -106,6 +121,19 @@ export default function RootLayout({
             src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${adsensePublisherId}`}
             crossOrigin="anonymous"
           />
+        )}
+        {googleAdsId && (
+          <>
+            <Script
+              id="google-ads-tag"
+              async
+              strategy="afterInteractive"
+              src={`https://www.googletagmanager.com/gtag/js?id=${googleAdsId}`}
+            />
+            <Script id="google-ads-init" strategy="afterInteractive">
+              {`window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','${googleAdsId}');`}
+            </Script>
+          </>
         )}
         <PlayerProvider>{children}</PlayerProvider>
       </body>

@@ -56,6 +56,9 @@ export default function SiteFooter() {
           <Link href="/charts" className="block hover:text-white">
             Charts
           </Link>
+          <Link href="/monetize" className="block text-[#60e1c1] hover:text-white">
+            Monetize Guide
+          </Link>
           <Link href="/artists" className="block hover:text-white">
             Artists
           </Link>

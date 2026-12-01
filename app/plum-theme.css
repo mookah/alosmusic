@@ -1,10 +1,25 @@
 :root {
+  --font-sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-display: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
   --music-accent: #60e1c1;
   --plum-text: #f6eff5;
   --plum-muted: #b6a7b2;
   --plum-border: #ffffff19;
 }
-body, .site-shell { background: #100b10; color: var(--plum-text); }
+body, .site-shell {
+  background: #100b10;
+  color: var(--plum-text);
+  font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+h1, h2, h3, .font-display {
+  font-family: var(--font-display), var(--font-sans), system-ui, sans-serif;
+  letter-spacing: -0.02em;
+}
+.song-play-total, .song-streams, .song-number, .music-seek > span {
+  font-variant-numeric: tabular-nums;
+}
 .site-shell { background: linear-gradient(180deg, #35172d 0, #1e111c 360px, #100b10 780px); }
 .site-shell > div:first-child, .site-shell > header { background-color: #180f18e8; backdrop-filter: blur(24px); }
 .music-browser { color: var(--plum-text); background: transparent; }
@@ -34,15 +49,17 @@ body, .site-shell { background: #100b10; color: var(--plum-text); }
 .section-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 28px 0 18px; }
 .section-heading h2 { font-size: 20px; font-weight: 600; }
 .section-heading > span { font-size: 12px; color: var(--plum-muted); }
-.discovery-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; margin-bottom: 32px; }
-.playlist-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.discovery-item { position: relative; min-width: 0; }
-.discovery-art { position: relative; width: 100%; aspect-ratio: 1; overflow: hidden; border-radius: 6px; background: #392334; display: grid; place-items: center; }
+.discovery-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(172px, 1fr)); gap: 18px; margin-bottom: 32px; }
+.playlist-grid { grid-template-columns: repeat(auto-fill, minmax(172px, 1fr)); }
+.discovery-item { position: relative; min-width: 0; padding: 10px; border-radius: 14px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); transition: transform 0.2s ease, background 0.2s ease, border-color 0.2s ease; }
+.discovery-item:hover { background: rgba(255,255,255,0.06); border-color: rgba(96,225,193,0.28); transform: translateY(-2px); }
+.discovery-art { position: relative; width: 100%; aspect-ratio: 1; overflow: hidden; border-radius: 10px; background: #2c1b29; display: grid; place-items: center; }
 .discovery-art img { width: 100%; height: 100%; object-fit: cover; }
-.discovery-rank { position: absolute; top: 10px; left: 10px; background: #180d18ba; border: 1px solid #ffffff30; border-radius: 4px; padding: 4px 8px; font-size: 12px; }
-.discovery-play { position: absolute; bottom: 14px; right: 14px; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; background: #60e1c1; color: #142820; }
-.discovery-item h3 { margin-top: 12px; font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
-.discovery-item p { font-size: 12px; margin-top: 5px; }
+.discovery-rank { position: absolute; top: 8px; left: 8px; background: #180d18d4; border: 1px solid #ffffff30; border-radius: 6px; padding: 3px 7px; font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.discovery-play { position: absolute; bottom: 10px; right: 10px; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 50%; background: #60e1c1; color: #081b15; box-shadow: 0 8px 20px rgba(0,0,0,0.45); transition: transform 0.2s ease; }
+.discovery-item:hover .discovery-play { transform: scale(1.06); }
+.discovery-item h3 { margin-top: 10px; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.discovery-item p { font-size: 12px; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .collection-mosaic { display: grid; grid-template-columns: 1fr 1fr; width: 100%; height: 100%; }
 .collection-mosaic img { min-width: 0; min-height: 0; }
 .collection-play { margin-top: 8px; }
